@@ -92,6 +92,13 @@ export function mountLiveWorkout(root) {
         meta: root.querySelector('[data-live="meta"]'),
         gif: root.querySelector('[data-live="gif"]'),
         demo: root.querySelector('[data-live="demo"]'),
+        help: root.querySelector('[data-live="help"]'),
+        helpDialog: root.querySelector('[data-live="help-dialog"]'),
+        helpTitle: root.querySelector('[data-live="help-title"]'),
+        helpDescription: root.querySelector('[data-live="help-description"]'),
+        helpSteps: root.querySelector('[data-live="help-steps"]'),
+        helpDemo: root.querySelector('[data-live="help-demo"]'),
+        helpClose: root.querySelector('[data-live="help-close"]'),
         timer: root.querySelector('[data-live="timer"]'),
         unit: root.querySelector('[data-live="unit"]'),
         upcoming: root.querySelector('[data-live="upcoming"]'),
@@ -124,6 +131,7 @@ export function mountLiveWorkout(root) {
     let pauseStarted = 0;
     let pausedMs = 0;
     let finishing = false;
+    let helpHeld = false;
 
     const current = () => exercises[index];
     const following = () => exercises[index + 1];
@@ -160,6 +168,28 @@ export function mountLiveWorkout(root) {
         return exercise.load_label
             ? `${exercise.work_label} · ${exercise.load_label}`
             : exercise.work_label;
+    };
+
+    const hasCopy = (exercise) => {
+        if (!exercise) {
+            return false;
+        }
+        const description = (exercise.description || '').trim();
+        const steps = Array.isArray(exercise.instructions) ? exercise.instructions : [];
+
+        return description !== '' || steps.length > 0;
+    };
+
+    const explained = () => {
+        const exercise = current();
+        if (!exercise) {
+            return null;
+        }
+        if (phase === 'rest' && setIndex >= exercise.sets - 1) {
+            return following() || exercise;
+        }
+
+        return exercise;
     };
 
     const nextLabel = () => {
@@ -251,6 +281,13 @@ export function mountLiveWorkout(root) {
             els.visual.classList.remove('flex');
             els.panel.className = 'flex flex-col items-center text-center lg:col-span-12';
         }
+
+        const subject = explained();
+        const readable = hasCopy(subject);
+        const helpClass = rest
+            ? 'mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-bg/30 px-4 text-sm font-semibold text-bg'
+            : 'mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-text';
+        els.help.className = readable ? helpClass : `${helpClass} hidden`;
 
         if (!rest && exercise.video) {
             els.demo.href = exercise.video;
@@ -417,6 +454,74 @@ export function mountLiveWorkout(root) {
         markEnd(true);
         goNextExercise();
     };
+
+    const fillHelp = (exercise) => {
+        const description = (exercise.description || '').trim();
+        const steps = Array.isArray(exercise.instructions) ? exercise.instructions : [];
+
+        els.helpTitle.textContent = exercise.title;
+        els.helpDescription.textContent = description;
+        els.helpDescription.classList.toggle('hidden', description === '');
+        els.helpSteps.replaceChildren();
+        steps.forEach((step, position) => {
+            const item = document.createElement('li');
+            item.className = 'flex gap-3 text-left text-sm leading-6 text-text';
+            const indexLabel = document.createElement('span');
+            indexLabel.className = 'shrink-0 tabular-nums text-muted';
+            indexLabel.textContent = String(position + 1).padStart(2, '0');
+            const copy = document.createElement('span');
+            copy.textContent = step;
+            item.append(indexLabel, copy);
+            els.helpSteps.append(item);
+        });
+        els.helpSteps.classList.toggle('hidden', steps.length === 0);
+
+        if (exercise.video) {
+            els.helpDemo.href = exercise.video;
+            els.helpDemo.classList.remove('hidden');
+        } else {
+            els.helpDemo.removeAttribute('href');
+            els.helpDemo.classList.add('hidden');
+        }
+    };
+
+    const holdForHelp = () => {
+        helpHeld = paused;
+        if (!paused) {
+            paused = true;
+            pauseStarted = performance.now();
+            paint();
+        }
+    };
+
+    const releaseHelp = () => {
+        if (!helpHeld && paused) {
+            paused = false;
+            if (pauseStarted) {
+                pausedMs += performance.now() - pauseStarted;
+            }
+            paint();
+        }
+    };
+
+    const openHelp = () => {
+        const exercise = explained();
+        if (!exercise || !hasCopy(exercise) || els.helpDialog.open) {
+            return;
+        }
+        fillHelp(exercise);
+        holdForHelp();
+        els.helpDialog.showModal();
+    };
+
+    els.help.addEventListener('click', openHelp);
+    els.helpClose.addEventListener('click', () => els.helpDialog.close());
+    els.helpDialog.addEventListener('close', releaseHelp);
+    els.helpDialog.addEventListener('click', (event) => {
+        if (event.target === els.helpDialog) {
+            els.helpDialog.close();
+        }
+    });
 
     els.next.addEventListener('click', () => advance());
     els.skip.addEventListener('click', () => skip());

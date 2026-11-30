@@ -106,6 +106,22 @@
         content: counter(workout-step, decimal-leading-zero);
     }
 
+    .live-help {
+        width: min(32rem, calc(100vw - 2rem));
+        max-height: min(36rem, calc(100dvh - 2rem));
+        margin: auto;
+        padding: 1.25rem 1.25rem 1.5rem;
+        overflow: auto;
+        border: 1px solid var(--color-border);
+        border-radius: 1.25rem;
+        background: #141416;
+        color: var(--color-text);
+    }
+
+    .live-help::backdrop {
+        background: rgb(0 0 0 / 0.72);
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .admin-drawer,
         .admin-drawer::backdrop,

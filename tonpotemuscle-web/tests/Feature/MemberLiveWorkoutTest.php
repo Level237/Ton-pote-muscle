@@ -48,7 +48,10 @@ class MemberLiveWorkoutTest extends TestCase
             ->get(route('member.workouts.live', $item))
             ->assertOk()
             ->assertSee('Suivant')
-            ->assertSee('Voir la démo');
+            ->assertSee('Voir la démo')
+            ->assertSee('Comment faire')
+            ->assertSee('Corps gain\\u00e9, poitrine vers le sol.', false)
+            ->assertSee('Descends jusqu\\u2019aux coudes.', false);
     }
 
     public function test_live_workout_shows_prescribed_load(): void
@@ -277,6 +280,8 @@ class MemberLiveWorkoutTest extends TestCase
         $member = User::factory()->member()->create();
         $animated = Exercise::factory()->create([
             'title' => 'Pompes animées',
+            'description' => 'Corps gainé, poitrine vers le sol.',
+            'instructions' => ['Descends jusqu’aux coudes.', 'Pousse le sol pour revenir.'],
             'gif_path' => 'exercises/animated/pompes.webp',
             'image_path' => 'exercises/pompes.webp',
         ]);

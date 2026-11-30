@@ -368,6 +368,9 @@ class AdminMemberTest extends TestCase
             ->assertSee('Une séance')
             ->assertSee('Toutes')
             ->assertSee('Choisir une séance')
+            ->assertSee('Ajouter une séance')
+            ->assertSee('inline-workout-dialog', false)
+            ->assertSee('Elle rejoint le catalogue, puis tu peux la donner.')
             ->assertSee('Semaine précédente')
             ->assertSee('Historique')
             ->assertSee('Pompes & abdos');

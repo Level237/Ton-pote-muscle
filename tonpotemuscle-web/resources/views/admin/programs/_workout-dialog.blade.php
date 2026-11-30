@@ -3,6 +3,7 @@
 
     $inputClass = 'min-h-11 w-full rounded-lg border border-border bg-bg px-3 text-sm text-text outline-none placeholder:text-muted/50 focus:border-primary focus:ring-2 focus:ring-primary';
     $exercises = $exercises ?? collect();
+    $composerHint = $composerHint ?? 'Elle rejoint le catalogue, puis ce jour du programme.';
     $drawerItem = [
         'exercise_id' => '',
         'sets' => 1,
@@ -21,7 +22,7 @@
         <header class="relative shrink-0 border-b border-border px-6 py-5 pr-14">
             <p class="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">Composer</p>
             <h2 id="inline-workout-heading" class="mt-1 text-xl font-semibold text-text">Nouvelle séance</h2>
-            <p class="mt-1 text-sm text-muted">Elle rejoint le catalogue, puis ce jour du programme.</p>
+            <p class="mt-1 text-sm text-muted">{{ $composerHint }}</p>
             <button type="button" class="js-inline-workout-cancel absolute top-4 right-4 flex h-11 w-11 items-center justify-center text-muted hover:text-text" aria-label="Fermer">
                 <i class="fa-solid fa-xmark" aria-hidden="true"></i>
             </button>
@@ -159,6 +160,12 @@
             };
 
             apply(document);
+            const giveSelect = document.getElementById('workout_id');
+            if (giveSelect && ![...giveSelect.options].some((option) => option.value === String(id))) {
+                const option = new Option(title, String(id));
+                option.dataset.category = '';
+                giveSelect.add(option);
+            }
             const slotTemplate = document.getElementById('program-slot-template');
             if (slotTemplate) apply(slotTemplate.content);
 
@@ -257,6 +264,13 @@
                 }
 
                 addWorkoutOption(data.id, data.title, targetSelect);
+                document.dispatchEvent(new CustomEvent('inline-workout-created', {
+                    detail: {
+                        id: String(data.id),
+                        title: data.title,
+                        loads: Array.isArray(data.loads) ? data.loads : [],
+                    },
+                }));
                 dialog.close();
             } catch {
                 showErrors('Impossible de créer la séance.');

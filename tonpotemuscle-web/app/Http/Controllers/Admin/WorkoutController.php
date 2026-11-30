@@ -53,9 +53,18 @@ class WorkoutController extends Controller
         });
 
         if ($request->expectsJson()) {
+            $workout->load('items.exercise');
+
             return response()->json([
                 'id' => $workout->id,
                 'title' => $workout->title,
+                'loads' => $workout->items
+                    ->filter(fn ($row) => $row->exercise?->usesLoad())
+                    ->map(fn ($row) => [
+                        'id' => (string) $row->id,
+                        'title' => $row->exercise?->title ?? 'Exercice',
+                    ])
+                    ->values(),
             ], 201);
         }
 

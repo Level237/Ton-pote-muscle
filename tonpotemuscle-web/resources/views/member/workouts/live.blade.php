@@ -7,6 +7,11 @@
             'exercise_id' => $row->exercise_id,
             'position' => $row->position,
             'title' => $row->exercise?->title ?? 'Exercice',
+            'description' => trim((string) ($row->exercise?->description ?? '')),
+            'instructions' => array_values(array_filter(
+                $row->exercise?->instructions ?? [],
+                fn ($step) => is_string($step) && trim($step) !== '',
+            )),
             'gif' => $row->exercise?->gifUrl(),
             'video' => $row->exercise?->demoUrl(),
             'sets' => max(1, (int) $row->sets),
@@ -61,6 +66,13 @@
                 <h1 data-live="title" class="mt-2 text-2xl font-bold text-text sm:text-3xl"></h1>
                 <p data-live="load" class="mt-2 hidden font-display text-4xl font-bold tabular-nums text-primary"></p>
                 <p data-live="meta" class="mt-1 text-sm text-muted"></p>
+                <button
+                    type="button"
+                    data-live="help"
+                    class="mt-3 hidden min-h-11 items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-text"
+                >
+                    Comment faire ?
+                </button>
                 <a
                     data-live="demo"
                     href="#"
@@ -100,5 +112,33 @@
                 </button>
             </div>
         </footer>
+
+        <dialog data-live="help-dialog" class="live-help">
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-primary">Comment faire</p>
+                <h2 data-live="help-title" class="mt-1 text-xl font-bold text-text"></h2>
+            </div>
+            <button
+                type="button"
+                data-live="help-close"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted hover:text-text"
+                aria-label="Fermer"
+            >
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <p data-live="help-description" class="mt-4 text-sm leading-6 text-text"></p>
+        <ol data-live="help-steps" class="mt-4 space-y-3"></ol>
+        <a
+            data-live="help-demo"
+            href="#"
+            target="_blank"
+            rel="noreferrer"
+            class="mt-5 inline-flex text-sm font-medium text-primary hover:text-primary-hover"
+        >
+            Voir la démo
+        </a>
+        </dialog>
     </div>
 </x-layouts.live>

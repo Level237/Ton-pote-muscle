@@ -6,6 +6,7 @@ use App\Enums\EnrollmentStatus;
 use App\Enums\ProgramStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\GiveMemberPlanRequest;
+use App\Models\Exercise;
 use App\Models\MemberAssignment;
 use App\Models\MemberPlanItem;
 use App\Models\Program;
@@ -154,6 +155,7 @@ class MemberController extends Controller
             'member' => $user,
             'categories' => WorkoutCategory::query()->orderBy('title')->get(['id', 'title']),
             'workouts' => $workouts,
+            'exercises' => Exercise::query()->orderBy('title')->get(['id', 'title']),
             'declinedEquipment' => MemberEquipment::declined($user),
             'loadableByWorkout' => $loadableByWorkout,
             'loadableByProgramWeek' => $loadableByProgramWeek,

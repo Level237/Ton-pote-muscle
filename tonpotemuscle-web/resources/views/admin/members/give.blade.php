@@ -47,23 +47,24 @@
                 </div>
 
                 <div>
-                    <p class="mb-2 text-sm text-muted">Séance</p>
-                    @if ($workouts->isEmpty())
-                        <p class="text-sm text-muted">Aucune séance au catalogue.</p>
-                    @else
-                        <select id="workout_id" name="workout_id" class="{{ $inputClass }}">
-                            <option value="">Choisir une séance...</option>
-                            @foreach ($workouts as $workout)
-                                <option
-                                    value="{{ $workout->id }}"
-                                    data-category="{{ $workout->category_id }}"
-                                    @selected((string) old('workout_id') === (string) $workout->id)
-                                >
-                                    {{ $workout->title }}
-                                </option>
-                            @endforeach
-                        </select>
-                    @endif
+                    <div class="mb-2 flex items-center justify-between gap-3">
+                        <p class="text-sm text-muted">Séance</p>
+                        <button type="button" id="open-workout-composer" class="text-sm font-medium text-text hover:text-primary">
+                            Ajouter une séance
+                        </button>
+                    </div>
+                    <select id="workout_id" name="workout_id" class="{{ $inputClass }}">
+                        <option value="">Choisir une séance...</option>
+                        @foreach ($workouts as $workout)
+                            <option
+                                value="{{ $workout->id }}"
+                                data-category="{{ $workout->category_id }}"
+                                @selected((string) old('workout_id') === (string) $workout->id)
+                            >
+                                {{ $workout->title }}
+                            </option>
+                        @endforeach
+                    </select>
                     @error('workout_id')
                         <p class="mt-2 text-sm text-danger">{{ $message }}</p>
                     @enderror
@@ -263,6 +264,12 @@
             @endforelse
         </section>
     </div>
+
+    @include('admin.programs._workout-dialog', [
+        'exercises' => $exercises,
+        'composerHint' => 'Elle rejoint le catalogue, puis tu peux la donner.',
+    ])
+    @include('admin.workouts._exercise-dialog')
 
     <script>
         (() => {
@@ -472,6 +479,20 @@
                 const radio = form.querySelector(`.js-program-choice[data-program="${button.dataset.program}"]`);
                 if (radio) radio.checked = true;
                 showWeek(button.dataset.program, button.dataset.week);
+            });
+
+            document.getElementById('open-workout-composer')?.addEventListener('click', () => {
+                window.programWorkoutComposer?.open(workoutSelect);
+            });
+
+            document.addEventListener('inline-workout-created', (event) => {
+                const created = event.detail;
+                if (!created?.id || !workoutSelect) return;
+                loadableByWorkout[created.id] = created.loads || [];
+                const allCategories = form.querySelector('input[name="category"][value=""]');
+                if (allCategories) allCategories.checked = true;
+                workoutSelect.value = String(created.id);
+                filterWorkouts();
             });
 
             document.getElementById('week-prev')?.addEventListener('click', () => {
