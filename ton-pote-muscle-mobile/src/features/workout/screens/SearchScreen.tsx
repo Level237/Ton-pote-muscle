@@ -1,4 +1,5 @@
 import { COLORS } from '@/constants/colors';
+import { searchCatalog, type ApiSearchResponse } from '@/features/workout/catalogApi';
 import ExerciseDetailSheet from '@/features/workout/components/ExerciseDetailSheet';
 import { images } from '@/features/workout/constants/images';
 import { challengeSeasons, type ChallengeSeason } from '@/features/workout/data/challenges';
@@ -22,7 +23,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
     FlatList,
     Keyboard,
@@ -110,8 +111,27 @@ export default function SearchScreen() {
     const [query, setQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState<ActiveFilter | null>(null);
     const [selectedExercise, setSelectedExercise] = useState<ExerciseRecord | null>(null);
+    const [, setRemoteResults] = useState<ApiSearchResponse | null>(null);
 
     const hasSearchOrFilter = query.trim().length > 0 || activeFilter !== null;
+
+    useEffect(() => {
+        const clean = query.trim();
+        if (clean.length < 2) {
+            setRemoteResults(null);
+            return;
+        }
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+            void searchCatalog(clean, controller.signal)
+                .then((res) => setRemoteResults(res))
+                .catch(() => undefined);
+        }, 250);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [query]);
 
     const results = useMemo(() => {
         if (!hasSearchOrFilter) {

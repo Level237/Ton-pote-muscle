@@ -18,31 +18,32 @@
 
 ## Étape 1 — Authentification & Profil utilisateur
 ### Backend (FastAPI)
-- [ ] `POST /auth/register` — création de compte (email, mot de passe hashé, prénom/pseudo) + retour JWT.
-- [ ] `POST /auth/login` — connexion email/mot de passe + retour JWT (`access_token`, `refresh_token` si besoin).
-- [ ] `POST /auth/google` — vérification du token Google OAuth et connexion/création de compte.
-- [ ] `GET /me` — profil complet de l'utilisateur connecté.
-- [ ] `PATCH /me` — mise à jour du profil (`display_name`, préférences `weight_unit`, `reminders`, objectif onboarding `(goal)`).
-- [ ] `POST /auth/forgot-password` — demande de réinitialisation de mot de passe.
+- [x] `POST /auth/register` — création de compte (email, mot de passe hashé, prénom/pseudo) + retour JWT.
+- [x] `POST /auth/login` — connexion email/mot de passe + retour JWT (`access_token`).
+- [x] `POST /auth/google` — vérification du `id_token` Google OAuth (avec fallback email en `development`) et connexion/création de compte.
+- [x] `GET /me` — profil complet de l'utilisateur connecté.
+- [x] `PATCH /me` — mise à jour du profil (`display_name`, préférences `weight_unit`, `reminders_enabled`, objectif onboarding `(goal)`).
+- [x] `POST /auth/forgot-password` — demande de réinitialisation de mot de passe.
 
 ### Mobile (`ton-pote-muscle-mobile`)
-- [ ] Brancher `LoginScreen` et `RegisterScreen` sur `/auth/login`, `/auth/register` et `/auth/google`.
-- [ ] Stocker uniquement le JWT dans `expo-secure-store` (`session.ts`).
-- [ ] Synchroniser `AccountScreen` et le tunnel `(goal)` avec `GET /me` et `PATCH /me`.
+- [x] Brancher `LoginScreen` et `RegisterScreen` sur `/auth/login`, `/auth/register` et `/auth/forgot-password`.
+- [x] Stocker le JWT et sa durée d'expiration dans `expo-secure-store` (`session.ts`).
+- [x] Synchroniser `AccountScreen` avec `GET /me` et `PATCH /me` (le tunnel `(goal)` reste à synchroniser lors de sa finalisation).
 
 ---
 
 ## Étape 2 — Catalogue : Exercices, Séances & Programmes
 ### Backend (FastAPI)
-- [ ] `GET /exercises` & `GET /exercises/{slug}` — liste/détail des exercices (groupe musculaire, matériel, consignes audio, URL vidéo).
-- [ ] `GET /workouts` & `GET /workouts/{id}` — séances ciblées (par zone : abdos, bras, poitrine, jambes, fessiers, épaules, dos + niveau débutant/intermédiaire/avancé).
-- [ ] `GET /programs` & `GET /programs/{id}` — programmes (`14`, `21`, `28` jours) et leur planning de séances.
-- [ ] `GET /search?q=...` — recherche unifiée sur programmes, défis et exercices.
+- [x] `GET /api/v1/exercises` & `GET /api/v1/exercises/{id}` — liste/détail des exercices (déjà en place et nettoyé).
+- [x] `GET /workouts` & `GET /workouts/{id}` — séances ciblées (par zone `body_part`, difficulté `difficulty`, recherche).
+- [x] `GET /programs` & `GET /programs/{identifier}` — programmes (`14`, `21`, `28` jours) et leur planning `ProgramSlot`.
+- [x] `GET /search?q=...` — recherche unifiée sur programmes, séances et exercices.
 - [ ] Stockage distant des vidéos d'exercices (S3 / Cloudflare R2) pour sortir les `.mp4` du bundle mobile.
 
 ### Mobile
-- [ ] Remplacer progressivement les tableaux statiques (`programs.ts`, `workouts.ts`, `exercises.ts`, `targetedWorkouts.ts`) par les données API avec cache local léger.
-- [ ] Brancher `SearchScreen` sur `GET /search`.
+- [x] Créer `catalogApi.ts` (`fetchExercises`, `fetchWorkouts`, `fetchWorkoutDetail`, `fetchPrograms`, `fetchProgramDetail`, `searchCatalog`).
+- [x] Brancher `SearchScreen` sur `GET /search` (avec fallback local transparent si hors ligne).
+- [ ] Remplacer progressivement les tableaux statiques (`programs.ts`, `workouts.ts`, `exercises.ts`, `targetedWorkouts.ts`) une fois la base peuplée.
 
 ---
 

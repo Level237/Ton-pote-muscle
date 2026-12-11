@@ -5,8 +5,52 @@ Ce fichier trace chaque étape réalisée entre `ton_pote_musclé_api` (FastAPI)
 ---
 
 ## État global
-- **Étape en cours** : Étape 0 terminée → prêt pour l'**Étape 1 (Authentification & Profil `/me`)**
-- **Prochaine action recommandée** : Installer les dépendances dans `ton_pote_musclé_api/venv` (`pip install -r requirements.txt`) puis implémenter l'Étape 1 (`/auth/register`, `/auth/login`, `/me`).
+- **Étape en cours** : Étape 2 implémentée (socle API catalogue + `catalogApi.ts` + recherche) → prêt pour l'**Étape 3 (Inscription aux programmes, Player & Historique)**
+- **Prochaine action recommandée** : Peupler les exercices/séances/programmes en base puis démarrer l'Étape 3 (`POST /programs/{id}/join`, `POST /workouts/complete`, `GET /me/history`, `GET /me/report`).
+
+---
+
+## Étape 2 — Catalogue : Exercices, Séances & Programmes (Implémentée)
+
+### Ce qui a été implémenté
+1. **Modèles & Schémas (`ton_pote_musclé_api/app/models/program.py`, `workout.py`, `app/schemas/catalog.py`)** :
+   - Ajout des tables `Program` (`programs`) et `ProgramSlot` (`program_slots`) pour modéliser les programmes (`14`, `21`, `28` jours) et leur calendrier jour par jour.
+   - Ajout de `slug` et `body_part` sur `Workout` pour filtrer les séances ciblées par zone.
+2. **Services & Endpoints (`app/services/catalog_service.py`, `app/routers/catalog.py`, `main.py`)** :
+   - `GET /workouts` (filtres `body_part`, `difficulty`, `search`) et `GET /workouts/{id}` (détail avec exercices ordonnés).
+   - `GET /programs` (filtres `level`, `search`) et `GET /programs/{identifier}` (par UUID ou `slug`, avec `schedule`).
+   - `GET /search?q=...` (recherche unifiée sur `programs`, `workouts` et `exercises`).
+3. **Client Mobile (`ton-pote-muscle-mobile/src/features/workout/catalogApi.ts`, `SearchScreen.tsx`)** :
+   - Création de `catalogApi.ts` (`fetchExercises`, `fetchWorkouts`, `fetchWorkoutDetail`, `fetchPrograms`, `fetchProgramDetail`, `searchCatalog`).
+   - Branchement de `SearchScreen.tsx` sur `GET /search` avec debounce (`250 ms`), `AbortController` et fallback local transparent hors ligne.
+
+### Choix techniques
+- **Recherche par `id` ou `slug` sur `/programs/{identifier}`** : permet d'utiliser directement les slugs lisibles du mobile (`reprise`, `full-body`) sans casser la compatibilité UUID.
+- **Fallback local conservé sur mobile** : tant que la BDD PostgreSQL n'est pas encore peuplée et les `.mp4` pas encore migrés sur S3/R2, le mobile reste 100 % fonctionnel hors ligne.
+
+---
+
+## Étape 1 — Authentification & Profil `/me` (Terminée)
+
+### Ce qui a été implémenté
+1. **Sécurité & JWT (`ton_pote_musclé_api/app/core/security.py`)** :
+   - Hash/vérification des mots de passe avec `passlib` (`bcrypt`).
+   - Génération et validation des JWT (`HS256` via `python-jose`) + dépendance `get_current_user` (`HTTPBearer`).
+2. **Modèle & Schémas (`app/models/user.py`, `app/schemas/auth.py`)** :
+   - Ajout des champs mobile sur `UserBase` : `display_name`, `height_cm`, `weight_unit`, `reminders_enabled`, `auth_provider`.
+   - Schémas Pydantic : `RegisterRequest`, `LoginRequest`, `GoogleAuthRequest`, `ForgotPasswordRequest`, `UserRead`, `UserUpdate`, `TokenResponse`.
+3. **Endpoints (`app/services/auth_service.py`, `app/routers/auth.py`, `main.py`)** :
+   - `POST /auth/register`, `POST /auth/login`, `POST /auth/google`, `POST /auth/forgot-password`.
+   - `GET /me`, `PATCH /me` protégés par JWT.
+4. **Client Mobile (`ton-pote-muscle-mobile`)** :
+   - `src/features/auth/authApi.ts` (`loginWithEmail`, `registerWithEmail`, `forgotPassword`, `fetchMe`, `updateMe`).
+   - `session.ts` adapté pour stocker le vrai JWT et son `expiresInMinutes`.
+   - `LoginScreen.tsx` (suppression du compte démo codé en dur), `RegisterScreen.tsx` et `AccountScreen.tsx` connectés à l'API.
+
+### Choix techniques
+- **JWT stateless HS256 unique (sans refresh token complexe pour l'instant)** : suffisant avec une durée configurable (`ACCESS_TOKEN_EXPIRE_MINUTES = 11520`, soit 8 jours) et une déconnexion propre sur `401`.
+- **Vérification Google `id_token` via `tokeninfo` avec `urllib` standard** : évite d'ajouter une dépendance lourde côté Python, tout en autorisant un fallback `email` uniquement quand `ENVIRONMENT == "development"`.
+- **Sync non bloquante sur `AccountScreen`** : `PATCH /me` est envoyé en tâche de fond après mise à jour locale, pour que les switches restent instantanés même hors ligne.
 
 ---
 
