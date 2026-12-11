@@ -145,3 +145,33 @@ export async function scheduleTestWorkoutNotification(): Promise<boolean> {
 
     return true;
 }
+
+export async function registerForExpoPushToken(): Promise<string | null> {
+    if (Platform.OS === 'web' || !Device.isDevice) {
+        return null;
+    }
+
+    const granted = await ensureNotificationPermission();
+    if (!granted) {
+        return null;
+    }
+
+    await ensureChannel();
+
+    const projectId =
+        Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+    const result = await Notifications.getExpoPushTokenAsync(
+        projectId ? { projectId } : undefined,
+    );
+    return result.data || null;
+}
+
+export async function syncPushTokenWithApi(): Promise<void> {
+    const token = await registerForExpoPushToken();
+    if (!token) {
+        return;
+    }
+    await api.post<{ message: string }>('/me/push-token', {
+        expo_push_token: token,
+    });
+}

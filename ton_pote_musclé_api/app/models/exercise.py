@@ -1,6 +1,8 @@
-from sqlmodel import SQLModel, Field, Relationship
-from typing import Optional, List
+from typing import List, Optional
 from uuid import UUID, uuid4
+
+from sqlalchemy import JSON, Column
+from sqlmodel import Field, Relationship, SQLModel
 
 
 class Exercise(SQLModel, table=True):
@@ -13,12 +15,12 @@ class Exercise(SQLModel, table=True):
     gif_url: Optional[str] = None
     video_url: Optional[str] = None
 
-    body_parts: List[str] = Field(default=[], sa_column_kwargs={"server_default": "[]"})
-    target_muscles: List[str] = Field(default=[], sa_column_kwargs={"server_default": "[]"})
-    secondary_muscles: List[str] = Field(default=[], sa_column_kwargs={"server_default": "[]"})
-    equipments: List[str] = Field(default=[], sa_column_kwargs={"server_default": "[]"})
+    body_parts: List[str] = Field(default=[], sa_column=Column(JSON))
+    target_muscles: List[str] = Field(default=[], sa_column=Column(JSON))
+    secondary_muscles: List[str] = Field(default=[], sa_column=Column(JSON))
+    equipments: List[str] = Field(default=[], sa_column=Column(JSON))
 
-    instructions: List[str] = Field(default=[], sa_column_kwargs={"server_default": "[]"})
+    instructions: List[str] = Field(default=[], sa_column=Column(JSON))
 
     is_premium: bool = Field(default=False)
 

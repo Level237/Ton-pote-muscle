@@ -5,8 +5,16 @@ Ce fichier trace chaque étape réalisée entre `ton_pote_musclé_api` (FastAPI)
 ---
 
 ## État global
-- **Étape en cours** : Étapes 0 à 5 terminées → socle API complet et interconnecté ! Prêt pour les tests sur serveur & appareil réel, puis **Étape 6 (IA & Computer Vision)** quand souhaité.
-- **Prochaine action recommandée** : Installer les dépendances dans `ton_pote_musclé_api/venv` (`pip install -r requirements.txt`), lancer Uvicorn et tester les routes `/docs` avec le Dev Build mobile.
+- **Étape en cours** : Étapes 0 à 5 terminées + **Base PostgreSQL connectée & migrée via Alembic** (`36f370ec87ce_initial_schema`) !
+- **Prochaine action recommandée** : Lancer `uvicorn main:app --host 0.0.0.0 --port 8000 --reload` dans `ton_pote_musclé_api` et tester les parcours bout en bout avec le Dev Build mobile.
+
+---
+
+## Base de données & Migrations Alembic (Terminée)
+- Paquets installés dans `ton_pote_musclé_api/venv` : `asyncpg`, `python-jose[cryptography]`, `email-validator`, `alembic`.
+- Correction de `app/models/exercise.py` (`sa_column=Column(JSON)` sur les listes) pour la compatibilité SQLAlchemy/Alembic.
+- Configuration d'Alembic async (`alembic.ini`, `migrations/env.py`, `migrations/script.py.mako`).
+- Migration initiale générée et appliquée (`36f370ec87ce_initial_schema`) : création des 10 tables (`users`, `exercises`, `programs`, `program_slots`, `workouts`, `workout_exercises`, `workout_logs`, `program_enrollments`, `challenges`, `challenge_memberships`).
 
 ---
 
