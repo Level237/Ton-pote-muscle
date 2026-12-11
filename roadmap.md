@@ -9,10 +9,10 @@
 ---
 
 ## Étape 0 — Socle technique & propreté API
-- [ ] Vérifier et nettoyer la structure `ton_pote_musclé_api` (standardiser `app/routers`, `app/schemas`, `app/services`, renommer `exercices.services.py` en `exercises_service.py`, supprimer `app/api/v1` si inutilisé).
-- [ ] Configurer CORS, variables d'environnement (`.env`), connexion BDD (`app/db/session.py`) et migrations Alembic.
-- [ ] Ajouter un endpoint de santé `GET /health`.
-- [ ] Créer le client HTTP mobile (`ton-pote-muscle-mobile/src/lib/api.ts`) avec `EXPO_PUBLIC_API_URL`, injection du JWT et gestion propre des erreurs `401`.
+- [x] Vérifier et nettoyer la structure `ton_pote_musclé_api` (standardiser `app/routers`, `app/schemas`, `app/services`, renommer `exercices.services.py` en `exercise_service.py`, supprimer `app/api/v1` inutilisé).
+- [x] Configurer CORS, variables d'environnement (`.env.example`), connexion BDD (`app/db/session.py`) et assainissement de `DATABASE_URL`. *(Note : installer `asyncpg` dans le `venv` Python au moment de lancer l'API + configurer Alembic quand on créera les premières tables d'auth.)*
+- [x] Ajouter un endpoint de santé `GET /health`.
+- [x] Créer le client HTTP mobile (`ton-pote-muscle-mobile/src/lib/api.ts`) avec `EXPO_PUBLIC_API_URL`, injection du JWT et gestion propre des erreurs `401`.
 
 ---
 

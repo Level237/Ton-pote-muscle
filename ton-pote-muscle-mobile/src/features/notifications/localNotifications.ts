@@ -1,0 +1,131 @@
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+
+const REMINDER_CHANNEL_ID = 'training-reminders';
+const REMINDER_KIND = 'workout-reminder';
+
+let initialized = false;
+
+export function initLocalNotifications() {
+    if (initialized || Platform.OS === 'web') {
+        return;
+    }
+    initialized = true;
+
+    Notifications.setNotificationHandler({
+        handleNotification: async () => ({
+            shouldShowBanner: true,
+            shouldShowList: true,
+            shouldPlaySound: true,
+            shouldSetBadge: false,
+        }),
+    });
+
+    if (Platform.OS === 'android') {
+        void Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
+            name: 'Rappels d’entraînement',
+            importance: Notifications.AndroidImportance.DEFAULT,
+            vibrationPattern: [0, 200, 120, 200],
+            lightColor: '#E6F419',
+        });
+    }
+}
+
+export async function ensureNotificationPermission(): Promise<boolean> {
+    if (Platform.OS === 'web') {
+        return false;
+    }
+
+    initLocalNotifications();
+
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted || current.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL) {
+        return true;
+    }
+
+    const requested = await Notifications.requestPermissionsAsync();
+    return (
+        requested.granted ||
+        requested.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
+    );
+}
+
+async function cancelExistingReminders(): Promise<void> {
+    if (Platform.OS === 'web') {
+        return;
+    }
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const targets = scheduled.filter(
+        (item) => item.content.data?.kind === REMINDER_KIND,
+    );
+    await Promise.all(
+        targets.map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
+    );
+}
+
+export async function syncWorkoutReminders(
+    enabled: boolean,
+    hour = 8,
+    minute = 30,
+): Promise<boolean> {
+    if (Platform.OS === 'web') {
+        return false;
+    }
+
+    initLocalNotifications();
+    await cancelExistingReminders();
+
+    if (!enabled) {
+        return true;
+    }
+
+    const granted = await ensureNotificationPermission();
+    if (!granted) {
+        return false;
+    }
+
+    await Notifications.scheduleNotificationAsync({
+        content: {
+            title: 'Ton Pote Musclé',
+            body: 'Ta séance du jour est prête. Garde le rythme aujourd’hui.',
+            sound: true,
+            data: { kind: REMINDER_KIND, route: '/(home)' },
+        },
+        trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DAILY,
+            hour,
+            minute,
+            channelId: Platform.OS === 'android' ? REMINDER_CHANNEL_ID : undefined,
+        },
+    });
+
+    return true;
+}
+
+export async function scheduleTestWorkoutNotification(): Promise<boolean> {
+    if (Platform.OS === 'web') {
+        return false;
+    }
+
+    const granted = await ensureNotificationPermission();
+    if (!granted) {
+        return false;
+    }
+
+    await Notifications.scheduleNotificationAsync({
+        content: {
+            title: 'Ton Pote Musclé',
+            body: 'Rappel test : tout est prêt pour ta prochaine séance.',
+            sound: true,
+            data: { kind: 'workout-test', route: '/(home)' },
+        },
+        trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+            seconds: 2,
+            repeats: false,
+            channelId: Platform.OS === 'android' ? REMINDER_CHANNEL_ID : undefined,
+        },
+    });
+
+    return true;
+}
