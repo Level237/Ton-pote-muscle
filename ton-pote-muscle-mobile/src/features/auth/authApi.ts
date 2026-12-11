@@ -1,5 +1,8 @@
 import { updateAccountPreferences, type WeightUnit } from '@/features/account/preferences';
 import { saveSession } from '@/features/auth/session';
+import { syncPushTokenWithApi } from '@/features/notifications/localNotifications';
+import { syncProgramRunsFromApi } from '@/features/workout/data/programEnrollment';
+import { syncWorkoutHistoryFromApi } from '@/features/workout/data/workoutHistory';
 import { api, ApiError } from '@/lib/api';
 
 export type ApiUser = {
@@ -57,6 +60,9 @@ async function applyAuthResponse(res: TokenResponse): Promise<ApiUser> {
         expiresInMinutes: res.expires_in_minutes,
     });
     syncPreferencesFromUser(res.user);
+    void syncProgramRunsFromApi().catch(() => undefined);
+    void syncWorkoutHistoryFromApi().catch(() => undefined);
+    void syncPushTokenWithApi().catch(() => undefined);
     return res.user;
 }
 
@@ -107,6 +113,9 @@ export async function forgotPassword(email: string): Promise<void> {
 export async function fetchMe(): Promise<ApiUser> {
     const user = await api.get<ApiUser>('/me');
     syncPreferencesFromUser(user);
+    void syncProgramRunsFromApi().catch(() => undefined);
+    void syncWorkoutHistoryFromApi().catch(() => undefined);
+    void syncPushTokenWithApi().catch(() => undefined);
     return user;
 }
 

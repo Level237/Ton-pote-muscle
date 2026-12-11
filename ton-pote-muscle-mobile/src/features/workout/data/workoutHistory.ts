@@ -1,5 +1,6 @@
 import { useProgramRuns } from '@/features/workout/data/programEnrollment';
 import { programsById } from '@/features/workout/data/programs';
+import { completeWorkoutRemote, fetchMyHistory } from '@/features/workout/trainingApi';
 import {
     workoutEstimatedKcal,
     workoutPrescribedSeconds,
@@ -111,6 +112,43 @@ export function recordWorkoutHistory(
         id: `${completedAt}-${Math.random().toString(36).slice(2, 8)}`,
     };
     entries = [nextEntry, ...entries].slice(0, 200);
+    persist();
+    emit();
+
+    void completeWorkoutRemote({
+        workout_id: input.workoutId,
+        workout_title: input.workoutTitle,
+        program_id: input.programId,
+        day_number: input.dayNumber,
+        actual_duration: Math.max(0, Math.round(input.durationSeconds)),
+        calories_burned: Math.max(0, Math.round(input.kcal)),
+        exercises_count: Math.max(0, input.exercisesCount),
+    }).catch(() => undefined);
+}
+
+export async function syncWorkoutHistoryFromApi(): Promise<void> {
+    const remote = await fetchMyHistory(100, 0);
+    if (!Array.isArray(remote) || remote.length === 0) {
+        return;
+    }
+    const mapped: WorkoutHistoryEntry[] = remote.map((item) => ({
+        id: item.id,
+        completedAt: Date.parse(item.completed_at) || Date.now(),
+        workoutId: item.workout_id,
+        workoutTitle: item.workout_title,
+        programId: item.program_id ?? undefined,
+        programTitle: item.program_id ? programsById[item.program_id]?.title : undefined,
+        dayNumber: item.day_number ?? undefined,
+        durationSeconds: item.actual_duration,
+        exercisesCount: item.exercises_count,
+        kcal: item.calories_burned ?? 0,
+    }));
+
+    const existingIds = new Set(mapped.map((m) => m.id));
+    const localOnly = entries.filter((e) => !existingIds.has(e.id));
+    entries = [...mapped, ...localOnly]
+        .sort((a, b) => b.completedAt - a.completedAt)
+        .slice(0, 200);
     persist();
     emit();
 }

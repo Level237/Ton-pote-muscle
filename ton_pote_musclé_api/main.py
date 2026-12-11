@@ -13,7 +13,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.session import create_db_and_tables, get_session
-from app.routers import auth_router, catalog_router, exercises_router, me_router
+from app.routers import (
+    auth_router,
+    catalog_router,
+    challenges_router,
+    exercises_router,
+    me_router,
+    training_router,
+)
 
 
 @asynccontextmanager
@@ -41,6 +48,8 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(me_router)
 app.include_router(catalog_router)
+app.include_router(challenges_router)
+app.include_router(training_router)
 app.include_router(exercises_router)
 
 

@@ -5,8 +5,67 @@ Ce fichier trace chaque étape réalisée entre `ton_pote_musclé_api` (FastAPI)
 ---
 
 ## État global
-- **Étape en cours** : Étape 2 implémentée (socle API catalogue + `catalogApi.ts` + recherche) → prêt pour l'**Étape 3 (Inscription aux programmes, Player & Historique)**
-- **Prochaine action recommandée** : Peupler les exercices/séances/programmes en base puis démarrer l'Étape 3 (`POST /programs/{id}/join`, `POST /workouts/complete`, `GET /me/history`, `GET /me/report`).
+- **Étape en cours** : Étapes 0 à 5 terminées → socle API complet et interconnecté ! Prêt pour les tests sur serveur & appareil réel, puis **Étape 6 (IA & Computer Vision)** quand souhaité.
+- **Prochaine action recommandée** : Installer les dépendances dans `ton_pote_musclé_api/venv` (`pip install -r requirements.txt`), lancer Uvicorn et tester les routes `/docs` avec le Dev Build mobile.
+
+---
+
+## Étape 5 — Notifications Push Serveur ↔ Mobile (Terminée)
+
+### Ce qui a été implémenté
+1. **Token Push & Modèle (`ton_pote_musclé_api/app/models/user.py`, `app/schemas/auth.py`, `app/routers/auth.py`)** :
+   - Ajout de `expo_push_token` sur `UserBase`.
+   - Endpoint `POST /me/push-token` protégé par JWT.
+2. **Service Expo Push (`app/services/push_service.py`)** :
+   - Envoi vers `https://exp.host/--/api/v2/push/send` via `urllib` en tâche asynchrone (`asyncio.to_thread`).
+   - Déclencheurs automatiques :
+     - `notify_salon_joined` quand un ami rejoint un salon privé via `/private-challenges/join`.
+     - `notify_challenge_workout_completed` quand un membre termine une séance via `/workouts/complete`.
+3. **Mobile (`ton-pote-muscle-mobile/src/features/notifications/localNotifications.ts`, `authApi.ts`)** :
+   - Ajout de `registerForExpoPushToken()` (vérifie `Device.isDevice`, permissions, canal Android) et `syncPushTokenWithApi()`.
+   - Synchronisation automatique du token après connexion ou `fetchMe()`.
+
+### Choix techniques
+- **Appel direct HTTP vers Expo Push API sans SDK tiers** : évite une dépendance supplémentaire dans `requirements.txt` tout en gardant un envoi non bloquant qui n'échoue jamais la requête principale en cas de coupure réseau.
+
+---
+
+## Étape 4 — Défis publics & Salons privés entre amis (Terminée)
+
+### Ce qui a été implémenté
+1. **Modèles & Schémas (`ton_pote_musclé_api/app/models/challenge.py`, `app/schemas/challenges.py`)** :
+   - Tables `Challenge` (`challenges`) et `ChallengeMembership` (`challenge_memberships`).
+   - Support des saisons publiques et des salons privés (`is_private`, `invite_code`, `creator_id`, `period_weeks`).
+2. **Services & Endpoints (`app/services/challenge_service.py`, `app/routers/challenges.py`, `main.py`)** :
+   - `GET /challenges`, `POST /challenges/{id}/join`, `DELETE /challenges/{id}/leave`.
+   - `POST /private-challenges` (Logique 1 : durée calée sur `days` du programme + génération de code unique `TPM-XXXX`).
+   - `POST /private-challenges/join`, `DELETE /private-challenges/{id}` (vérification stricte `creator_id == user.id`), et `GET /challenges/{id}/board` (classement calculé en base, `Ligue Unique` pour les salons privés).
+3. **Client Mobile (`ton-pote-muscle-mobile/src/features/workout/challengesApi.ts`, `privateChallenges.ts`, `challengeEnrollment.ts`)** :
+   - Ajout de `challengesApi.ts` et synchronisation arrière-plan des inscriptions, créations et suppressions de salons privés.
+
+### Choix techniques
+- **Classement calculé par requête SQL (`ORDER BY points DESC, sessions_done DESC`)** : supprime la complexité du moteur de simulation local `leagues.ts` dès que les utilisateurs passent en mode connecté.
+- **Vérification créateur côté serveur (`403 Forbidden`)** : empêche tout autre participant de supprimer un salon privé.
+
+---
+
+## Étape 3 — Inscription aux programmes, Player & Historique (Terminée)
+
+### Ce qui a été implémenté
+1. **Modèles & Schémas (`ton_pote_musclé_api/app/models/enrollment.py`, `workoutlog.py`, `app/schemas/training.py`)** :
+   - Ajout de la table `ProgramEnrollment` (`program_enrollments`) pour suivre les programmes démarrés et le nombre de séances validées.
+   - Adaptation de `WorkoutLog` (`workout_id` optionnel + `workout_slug`, `workout_title`, `program_slug`, `day_number`, `exercises_count`) pour accepter aussi bien les slugs du catalogue local que les UUID de la BDD.
+2. **Endpoints (`app/services/training_service.py`, `app/routers/training.py`, `main.py`)** :
+   - `POST /programs/{program_id}/join` et `GET /me/programs`.
+   - `POST /workouts/complete` (enregistre le log et incrémente automatiquement `completed_sessions` sur le programme lié).
+   - `GET /me/history` (paginé) et `GET /me/report` (total séances, minutes, kcal et série de jours consécutifs).
+3. **Client Mobile (`ton-pote-muscle-mobile/src/features/workout/trainingApi.ts`, `programEnrollment.ts`, `workoutHistory.ts`, `authApi.ts`)** :
+   - Enregistrement asynchrone des inscriptions et séances terminées vers FastAPI.
+   - Synchronisation automatique (`syncProgramRunsFromApi`, `syncWorkoutHistoryFromApi`) à la connexion et lors de `fetchMe()`.
+
+### Choix techniques
+- **`program_id` en `str` et `workout_slug` en fallback sur `WorkoutLog`** : évite tout blocage de clé étrangère tant que tous les programmes/séances locaux n'ont pas été importés en UUID côté BDD.
+- **Sync optimiste locale + push arrière-plan** : l'utilisateur ne subit aucune latence à la fin d'une séance, tout en synchronisant ses données dès que le serveur est joignable.
 
 ---
 

@@ -10,6 +10,7 @@ from app.schemas.auth import (
     GoogleAuthRequest,
     LoginRequest,
     MessageResponse,
+    PushTokenRequest,
     RegisterRequest,
     TokenResponse,
     UserRead,
@@ -84,3 +85,15 @@ async def update_me(
 ):
     updated = await auth_service.update_user_profile(session, current_user, data)
     return UserRead.model_validate(updated)
+
+
+@me_router.post("/me/push-token", response_model=MessageResponse)
+async def save_push_token(
+    data: PushTokenRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    current_user.expo_push_token = data.expo_push_token.strip()
+    session.add(current_user)
+    await session.flush()
+    return MessageResponse(message="Jeton push enregistré.")

@@ -49,45 +49,44 @@
 
 ## Étape 3 — Inscription aux programmes, Player & Historique
 ### Backend (FastAPI)
-- [ ] `POST /programs/{id}/join` — démarrer un programme en solo.
-- [ ] `GET /me/programs` — progression des programmes en cours (`HomeEnCours`).
-- [ ] `POST /workouts/complete` — enregistrer une séance terminée (durée réelle, calories, séries/reps, ressenti, points).
-- [ ] `GET /me/history` — historique paginé des séances (`HistoryScreen` et `HomeCalendar`).
-- [ ] `GET /me/report` — statistiques agrégées pour `ReportScreen` (séances, minutes, calories, série de jours).
+- [x] `POST /programs/{id}/join` — démarrer un programme en solo.
+- [x] `GET /me/programs` — progression des programmes en cours (`HomeEnCours`).
+- [x] `POST /workouts/complete` — enregistrer une séance terminée (durée réelle, calories, séries/reps, ressenti).
+- [x] `GET /me/history` — historique paginé des séances (`HistoryScreen` et `HomeCalendar`).
+- [x] `GET /me/report` — statistiques agrégées pour `ReportScreen` (séances, minutes, calories, série de jours).
 
 ### Mobile
-- [ ] Brancher `ExercisePlayerScreen` / `SessionCompleteScreen` sur `POST /workouts/complete`.
-- [ ] Alimenter `HomeEnCours`, `HomeCalendar`, `HistoryScreen` et `ReportScreen` depuis l'API.
-- [ ] Nettoyer les mini-stores locaux dupliqués (`programEnrollment.ts`, `workoutHistory.ts`).
+- [x] Créer `trainingApi.ts` et brancher `joinProgram`, `recordWorkoutHistory` et la synchronisation automatique à la connexion / `/me`.
+- [x] Alimenter `HomeEnCours`, `HomeCalendar`, `HistoryScreen` et `ReportScreen` via la synchronisation des stores.
+- [ ] Nettoyer les mini-stores locaux dupliqués (`programEnrollment.ts`, `workoutHistory.ts`) une fois l'API en prod.
 
 ---
 
 ## Étape 4 — Défis publics & Salons privés entre amis
 ### Backend (FastAPI)
-- [ ] `GET /challenges` & `POST /challenges/{id}/join` & `DELETE /challenges/{id}/leave` — saisons publiques.
-- [ ] `POST /private-challenges` — créer un salon privé basé sur un programme (durée = `program.days`, date de départ, génération code unique `TPM-XXXX`).
-- [ ] `POST /private-challenges/join` — rejoindre un salon privé via son code.
-- [ ] `DELETE /private-challenges/{id}` — suppression autorisée uniquement par le créateur.
-- [ ] `GET /challenges/{id}/board` — classement et ligues calculés côté serveur (remplace le moteur local `leagues.ts`).
+- [x] `GET /challenges` & `POST /challenges/{id}/join` & `DELETE /challenges/{id}/leave` — saisons publiques.
+- [x] `POST /private-challenges` — créer un salon privé basé sur un programme (durée = `program.days`, date de départ, génération code unique `TPM-XXXX`).
+- [x] `POST /private-challenges/join` — rejoindre un salon privé via son code.
+- [x] `DELETE /private-challenges/{id}` — suppression autorisée uniquement par le créateur.
+- [x] `GET /challenges/{id}/board` — classement et ligues calculés côté serveur.
 
 ### Mobile
-- [ ] Brancher `CreatePrivateChallengeScreen`, `JoinPrivateChallengeScreen`, `ChallengeSettingsScreen` et `ChallengeRankingScreen` sur l'API.
-- [ ] Supprimer la simulation locale de membres et de ligues (`challengeMembers.ts`, logique de simulation de `leagues.ts`).
+- [x] Créer `challengesApi.ts` et brancher `privateChallenges.ts` et `challengeEnrollment.ts` sur l'API.
+- [ ] Supprimer la simulation locale de membres et de ligues (`challengeMembers.ts`, logique de simulation de `leagues.ts`) une fois l'API en prod.
 
 ---
 
 ## Étape 5 — Notifications Push (Serveur ↔ Mobile)
 ### Backend (FastAPI)
-- [ ] `POST /me/push-token` — enregistrer le `ExpoPushToken` de l'appareil.
-- [ ] Service d'envoi push via Expo Push API (`exponent-server-sdk`).
-- [ ] Déclencheurs push :
-  - Un ami rejoint ton salon privé.
-  - Un ami termine une séance dans un salon partagé.
-  - Rappel d'inactivité ou fin de semaine de saison.
+- [x] `POST /me/push-token` — enregistrer le `ExpoPushToken` de l'appareil.
+- [x] Service d'envoi push via Expo Push API (`app/services/push_service.py`).
+- [x] Déclencheurs push :
+  - Un ami rejoint ton salon privé (`notify_salon_joined`).
+  - Un ami termine une séance dans un salon/défi partagé (`notify_challenge_workout_completed`).
 
 ### Mobile
-- [ ] Envoyer le `ExpoPushToken` à `/me/push-token` après connexion (sur appareil physique / dev build).
-- [ ] Garder les rappels matinaux locaux (`localNotifications.ts`) synchronisés avec le réglage `Rappels de séance`.
+- [x] Récupérer et envoyer le `ExpoPushToken` à `/me/push-token` après connexion / `fetchMe` (sur appareil physique / dev build).
+- [x] Garder les rappels matinaux locaux (`localNotifications.ts`) synchronisés avec le réglage `Rappels de séance`.
 
 ---
 

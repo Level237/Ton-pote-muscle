@@ -1,0 +1,71 @@
+import { api } from '@/lib/api';
+
+export type ApiChallenge = {
+    id: string;
+    slug: string | null;
+    title: string;
+    description: string;
+    palier: string;
+    program_id: string;
+    starts_on: string;
+    ends_on: string;
+    is_private: boolean;
+    invite_code: string | null;
+    period_weeks: number;
+    created_by_me: boolean;
+    joined_count: number;
+};
+
+export type ApiBoardMember = {
+    user_id: string;
+    display_name: string;
+    points: number;
+    sessions_done: number;
+    rank: number;
+    is_current_user: boolean;
+};
+
+export type ApiChallengeBoard = {
+    challenge_id: string;
+    is_private: boolean;
+    division_label: string;
+    members: ApiBoardMember[];
+};
+
+export function fetchChallenges() {
+    return api.get<ApiChallenge[]>('/challenges');
+}
+
+export function joinChallengeRemote(identifier: string) {
+    return api.post<ApiChallenge>(`/challenges/${encodeURIComponent(identifier)}/join`);
+}
+
+export function leaveChallengeRemote(identifier: string) {
+    return api.delete<void>(`/challenges/${encodeURIComponent(identifier)}/leave`);
+}
+
+export function createPrivateChallengeRemote(input: {
+    programId: string;
+    startsOn: string;
+    days: number;
+    title?: string;
+}) {
+    return api.post<ApiChallenge>('/private-challenges', {
+        program_id: input.programId,
+        starts_on: input.startsOn,
+        days: input.days,
+        title: input.title,
+    });
+}
+
+export function joinPrivateChallengeByCodeRemote(code: string) {
+    return api.post<ApiChallenge>('/private-challenges/join', { code: code.trim() });
+}
+
+export function deletePrivateChallengeRemote(challengeId: string) {
+    return api.delete<void>(`/private-challenges/${encodeURIComponent(challengeId)}`);
+}
+
+export function fetchChallengeBoard(identifier: string) {
+    return api.get<ApiChallengeBoard>(`/challenges/${encodeURIComponent(identifier)}/board`);
+}

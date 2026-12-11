@@ -1,3 +1,4 @@
+import { fetchMyPrograms, joinProgramRemote } from '@/features/workout/trainingApi';
 import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
@@ -79,6 +80,28 @@ export function joinProgram(programId: string) {
         return;
     }
     runs = [...runs, { programId, completedSessions: 0 }];
+    persist();
+    emit();
+    void joinProgramRemote(programId).catch(() => undefined);
+}
+
+export async function syncProgramRunsFromApi(): Promise<void> {
+    const remote = await fetchMyPrograms();
+    if (!Array.isArray(remote) || remote.length === 0) {
+        return;
+    }
+    const merged = new Map<string, number>();
+    for (const run of runs) {
+        merged.set(run.programId, run.completedSessions);
+    }
+    for (const item of remote) {
+        const localCount = merged.get(item.program_id) ?? 0;
+        merged.set(item.program_id, Math.max(localCount, item.completed_sessions));
+    }
+    runs = Array.from(merged.entries()).map(([programId, completedSessions]) => ({
+        programId,
+        completedSessions,
+    }));
     persist();
     emit();
 }

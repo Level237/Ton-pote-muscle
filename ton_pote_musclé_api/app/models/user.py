@@ -40,6 +40,7 @@ class UserBase(SQLModel):
     weight_unit: str = Field(default="kg")
     reminders_enabled: bool = Field(default=True)
     auth_provider: str = Field(default="email")
+    expo_push_token: Optional[str] = Field(default=None, index=True)
 
 
 class User(UserBase, table=True):

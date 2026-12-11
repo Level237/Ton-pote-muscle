@@ -69,5 +69,9 @@ class TokenResponse(BaseModel):
     user: UserRead
 
 
+class PushTokenRequest(BaseModel):
+    expo_push_token: str = Field(min_length=10, max_length=255)
+
+
 class MessageResponse(BaseModel):
     message: str

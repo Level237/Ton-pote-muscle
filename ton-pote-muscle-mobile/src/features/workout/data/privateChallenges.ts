@@ -1,3 +1,7 @@
+import {
+    createPrivateChallengeRemote,
+    deletePrivateChallengeRemote,
+} from '@/features/workout/challengesApi';
 import { defis } from '@/features/workout/constants/images';
 import {
     getActiveChallengeId,
@@ -173,6 +177,9 @@ export function deletePrivateChallenge(id: string): boolean {
     }
     persist();
     emit();
+    if (!id.startsWith('priv-')) {
+        void deletePrivateChallengeRemote(id).catch(() => undefined);
+    }
     return true;
 }
 
@@ -212,6 +219,12 @@ export function createPrivateChallenge(input: {
     setActiveChallengeId(created.id);
     persist();
     emit();
+    void createPrivateChallengeRemote({
+        programId: input.programId,
+        startsOn: input.startsOn,
+        days,
+        title: created.title,
+    }).catch(() => undefined);
     return created;
 }
 

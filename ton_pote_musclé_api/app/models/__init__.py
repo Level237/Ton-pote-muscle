@@ -1,3 +1,5 @@
+from app.models.challenge import Challenge, ChallengeMembership
+from app.models.enrollment import ProgramEnrollment
 from app.models.exercise import Exercise
 from app.models.program import Program, ProgramSlot
 from app.models.user import ActivityLevel, Gender, User
@@ -9,8 +11,11 @@ __all__ = [
     "User",
     "Gender",
     "ActivityLevel",
+    "Challenge",
+    "ChallengeMembership",
     "Exercise",
     "Program",
+    "ProgramEnrollment",
     "ProgramSlot",
     "Workout",
     "WorkoutExercise",

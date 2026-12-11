@@ -1,3 +1,4 @@
+import { joinChallengeRemote, leaveChallengeRemote } from '@/features/workout/challengesApi';
 import { useSyncExternalStore } from 'react';
 
 type EnrollmentState = ReadonlySet<string>;
@@ -46,6 +47,9 @@ export function joinChallenge(id: string) {
         joined.add(id);
     }
     emit();
+    if (!id.startsWith('priv-')) {
+        void joinChallengeRemote(id).catch(() => undefined);
+    }
 }
 
 export function leaveChallenge(id: string) {
@@ -55,6 +59,9 @@ export function leaveChallenge(id: string) {
     joined = new Set(joined);
     joined.delete(id);
     emit();
+    if (!id.startsWith('priv-')) {
+        void leaveChallengeRemote(id).catch(() => undefined);
+    }
 }
 
 export function useJoinedChallenges(): EnrollmentState {
