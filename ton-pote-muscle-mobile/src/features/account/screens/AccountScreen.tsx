@@ -4,6 +4,7 @@ import {
     useAccountPreferences,
     type WeightUnit,
 } from '@/features/account/preferences';
+import { fetchMe, updateMe } from '@/features/auth/authApi';
 import { clearSession, readSession, type LocalSession } from '@/features/auth/session';
 import {
     scheduleTestWorkoutNotification,
@@ -73,6 +74,9 @@ export default function AccountScreen() {
         void readSession().then((current) => {
             if (active) {
                 setSession(current);
+                if (current) {
+                    void fetchMe().catch(() => undefined);
+                }
             }
         });
         return () => {
@@ -108,6 +112,7 @@ export default function AccountScreen() {
         }
         updateAccountPreferences({ displayName: trimmed });
         setEditVisible(false);
+        void updateMe({ display_name: trimmed || null }).catch(() => undefined);
     };
 
     const togglePreference = (
@@ -120,9 +125,11 @@ export default function AccountScreen() {
         updateAccountPreferences({ [key]: value });
 
         if (key === 'reminders') {
+            void updateMe({ reminders_enabled: value }).catch(() => undefined);
             void syncWorkoutReminders(value).then((granted) => {
                 if (value && !granted) {
                     updateAccountPreferences({ reminders: false });
+                    void updateMe({ reminders_enabled: false }).catch(() => undefined);
                     if (Platform.OS !== 'web') {
                         Alert.alert(
                             'Notifications désactivées',
@@ -136,14 +143,24 @@ export default function AccountScreen() {
 
     const handleTestNotification = () => {
         triggerSelectionHaptic();
-        void scheduleTestWorkoutNotification().then((ok) => {
-            if (!ok && Platform.OS !== 'web') {
-                Alert.alert(
-                    'Notifications indisponibles',
-                    'Autorise les notifications sur ton appareil pour tester le rappel.',
-                );
-            }
-        });
+        void scheduleTestWorkoutNotification()
+            .then((ok) => {
+                if (Platform.OS === 'web') {
+                    return;
+                }
+                if (!ok) {
+                    Alert.alert(
+                        'Notifications indisponibles',
+                        'Autorise les notifications sur ton appareil pour tester le rappel.',
+                    );
+                }
+            })
+            .catch((err: unknown) => {
+                if (Platform.OS !== 'web') {
+                    const message = err instanceof Error ? err.message : 'Erreur inconnue';
+                    Alert.alert('Échec du test', message);
+                }
+            });
     };
 
     const selectWeightUnit = (unit: WeightUnit) => {
@@ -152,6 +169,7 @@ export default function AccountScreen() {
         }
         triggerSelectionHaptic();
         updateAccountPreferences({ weightUnit: unit });
+        void updateMe({ weight_unit: unit }).catch(() => undefined);
     };
 
     const openGoalFlow = () => {

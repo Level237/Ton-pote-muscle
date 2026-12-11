@@ -1,3 +1,4 @@
+import { formatAuthError, registerWithEmail } from '@/features/auth/authApi';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
@@ -26,6 +27,8 @@ export default function RegisterScreen() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
     const [errors, setErrors] = useState<{
         name?: string;
         email?: string;
@@ -33,7 +36,10 @@ export default function RegisterScreen() {
         confirm?: string;
     }>({});
 
-    const submit = () => {
+    const submit = async () => {
+        if (submitting) {
+            return;
+        }
         const next: typeof errors = {};
         if (name.trim().length < 2) {
             next.name = 'Entre ton prénom ou un pseudo.';
@@ -49,10 +55,21 @@ export default function RegisterScreen() {
         }
         setErrors(next);
         if (Object.keys(next).length > 0) {
+            setFormError(null);
             return;
         }
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        router.replace('/(goal)/gender');
+
+        setFormError(null);
+        setSubmitting(true);
+        try {
+            await registerWithEmail(name, email, password);
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.replace('/(goal)/gender');
+        } catch (error) {
+            setSubmitting(false);
+            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            setFormError(formatAuthError(error, 'Inscription impossible pour le moment.'));
+        }
     };
 
     const continueWithGoogle = () => {
@@ -127,8 +144,10 @@ export default function RegisterScreen() {
                     />
                 </View>
 
+                {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+
                 <View style={styles.actions}>
-                    <AuthButton label="Créer mon compte" onPress={submit} />
+                    <AuthButton label="Créer mon compte" onPress={submit} loading={submitting} />
                     <GoogleSignInButton label="S’inscrire avec Google" onPress={continueWithGoogle} />
                 </View>
 
@@ -186,6 +205,12 @@ const styles = StyleSheet.create({
     fields: {
         gap: 15,
         marginBottom: 22,
+    },
+    formError: {
+        color: '#F87171',
+        fontSize: 13,
+        fontWeight: '600',
+        marginBottom: 14,
     },
     actions: {
         gap: 12,

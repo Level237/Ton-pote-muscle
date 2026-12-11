@@ -1,5 +1,10 @@
 import { COLORS } from '@/constants/colors';
 import { images } from '@/constants/images';
+import {
+    forgotPassword,
+    formatAuthError,
+    loginWithEmail,
+} from '@/features/auth/authApi';
 import { saveSession } from '@/features/auth/session';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -22,9 +27,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AuthField, { AuthButton } from '../components/AuthField';
 import GoogleSignInButton from '../components/GoogleSignInButton';
-
-const DEMO_EMAIL = 'bramslevel129@gmail.com';
-const DEMO_PASSWORD = 'password123';
 
 function isEmail(value: string): boolean {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -86,23 +88,16 @@ export default function LoginScreen() {
             return;
         }
 
-        const matches =
-            email.trim().toLowerCase() === DEMO_EMAIL && password === DEMO_PASSWORD;
-        if (!matches) {
-            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            setFormError('E-mail ou mot de passe incorrect.');
-            return;
-        }
-
         setFormError(null);
         setSubmitting(true);
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         try {
-            await saveSession({ provider: 'email', email });
+            await loginWithEmail(email, password);
+            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             router.replace('/(home)');
-        } catch {
+        } catch (error) {
             setSubmitting(false);
-            setFormError('Connexion impossible pour le moment.');
+            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            setFormError(formatAuthError(error));
         }
     };
 
@@ -136,9 +131,16 @@ export default function LoginScreen() {
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
             return;
         }
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setResetError(null);
-        setResetSent(true);
+        void forgotPassword(resetEmail)
+            .then(() => {
+                void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                setResetSent(true);
+            })
+            .catch((error: unknown) => {
+                void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                setResetError(formatAuthError(error, 'Envoi impossible pour le moment.'));
+            });
     };
 
     return (

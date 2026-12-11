@@ -1,0 +1,92 @@
+[
+  {
+    "url": "https://www.reddit.com/r/datasets/comments/1elhj5h/databaseapi_for_fitnessgym_exercises_if_it",
+    "name": "Database/API for fitness/gym exercises (if it includes",
+    "snippet": "I am looking for either a database or even better an API that allows me to use a dataset of fitness /gym exercises . The more flexible the better.",
+    "host_name": "www.reddit.com",
+    "rank": 0,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://exercisedb.dev",
+    "name": "AscendAPI - The API Platform for Health & Fitness Apps",
+    "snippet": "Expert-validated exercise data ... ExerciseDB V1 API (Free Version) 1,500 exercises with GIFs. No sign-up, no API key — just call the endpoint directly.",
+    "host_name": "exercisedb.dev",
+    "rank": 1,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://www.gymfit-api.com",
+    "name": "Exercise Database and Fitness Calculators",
+    "snippet": "Start building your next fitness App today. Access to all detailed gym exercises and all the fitness calculators you need through our powerful API.",
+    "host_name": "www.gymfit-api.com",
+    "rank": 2,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://ymove.app/exercise-api",
+    "name": "Exercise Database API with HD Videos",
+    "snippet": "Fitness API and exercise database with 666+ HD exercise videos. Browse the exercise library, generate workouts, and build training programs via REST API.",
+    "host_name": "ymove.app",
+    "rank": 3,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://github.com/exercisedb/exercisedb-api",
+    "name": "ExerciseDB API is an fitness exercise database",
+    "snippet": "ExerciseDB API is a comprehensive and developer-friendly database featuring over 11,000+ structured, high-quality fitness exercises.",
+    "host_name": "github.com",
+    "rank": 4,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://zylalabs.com/blog/3-free-fitness-api-you-can-use-online-and-obtain-amazing-results",
+    "name": "3 Free Fitness API You Can Use Online And Obtain",
+    "snippet": "In this article, we'll show you 3 of the best fitness APIs that are available online. Exercise Database API . You can discover a database of workouts using one ...",
+    "host_name": "zylalabs.com",
+    "rank": 5,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://www.kaggle.com/datasets/exercisedb/fitness-exercises-dataset",
+    "name": "Fitness Exercises Dataset",
+    "snippet": "A complete dataset of 1500+ exercises with GIF animations and structured metadata designed for developers, fitness startups, researchers, and app creators.",
+    "host_name": "www.kaggle.com",
+    "rank": 6,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://rapidapi.com/search/Health%20and%20Fitness?sortBy=ByRelevance",
+    "name": "Health and Fitness APIs",
+    "snippet": "The Exercises API provides developers with access to a comprehensive database of exercises . By APIKite. Updated 1 year ago. 9.7.",
+    "host_name": "rapidapi.com",
+    "rank": 7,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://getstream.io/blog/fitness-api",
+    "name": "14 Best Fitness APIs - Build your fitness app with ease!",
+    "snippet": "Apr 2, 2021 — Garmin's Health API is a scalable REST API that aggregates users' biometric data, including heart rate, respiration, body composition, pulse-ox, ...",
+    "host_name": "getstream.io",
+    "rank": 8,
+    "date": "",
+    "favicon": ""
+  },
+  {
+    "url": "https://hyperhuman.cc/content-api",
+    "name": "Fitness & Exercise API - AI Workouts, Personalization &",
+    "snippet": "Build next-gen fitness experiences with the Hyperhuman API. AI-generated workouts , adaptive personalization, Daily Digests, 360 Insights, exercise video ...",
+    "host_name": "hyperhuman.cc",
+    "rank": 9,
+    "date": "",
+    "favicon": ""
+  }
+]

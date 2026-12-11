@@ -102,14 +102,17 @@ export async function readSession(): Promise<LocalSession | null> {
 export async function saveSession(input: {
     provider: SessionProvider;
     email?: string | null;
+    token?: string;
+    expiresInMinutes?: number;
 }): Promise<LocalSession> {
     const issuedAt = Date.now();
+    const ttlMs = input.expiresInMinutes ? input.expiresInMinutes * 60 * 1000 : DAY_MS;
     const session: LocalSession = {
-        token: createToken(),
+        token: input.token ?? createToken(),
         provider: input.provider,
         email: input.email?.trim().toLowerCase() || null,
         issuedAt,
-        expiresAt: issuedAt + DAY_MS,
+        expiresAt: issuedAt + ttlMs,
     };
     await writeRaw(SESSION_KEY, JSON.stringify(session));
     await writeRaw(ONBOARDED_KEY, '1');

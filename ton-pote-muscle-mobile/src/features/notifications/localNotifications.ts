@@ -5,29 +5,40 @@ const REMINDER_CHANNEL_ID = 'training-reminders';
 const REMINDER_KIND = 'workout-reminder';
 
 let initialized = false;
+let channelPromise: Promise<unknown> | null = null;
 
 export function initLocalNotifications() {
-    if (initialized || Platform.OS === 'web') {
+    if (Platform.OS === 'web') {
         return;
     }
-    initialized = true;
 
-    Notifications.setNotificationHandler({
-        handleNotification: async () => ({
-            shouldShowBanner: true,
-            shouldShowList: true,
-            shouldPlaySound: true,
-            shouldSetBadge: false,
-        }),
-    });
+    if (!initialized) {
+        initialized = true;
+        Notifications.setNotificationHandler({
+            handleNotification: async () => ({
+                shouldShowBanner: true,
+                shouldShowList: true,
+                shouldPlaySound: true,
+                shouldSetBadge: false,
+            }),
+        });
+    }
 
-    if (Platform.OS === 'android') {
-        void Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
+    if (Platform.OS === 'android' && !channelPromise) {
+        channelPromise = Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
             name: 'Rappels d’entraînement',
-            importance: Notifications.AndroidImportance.DEFAULT,
+            importance: Notifications.AndroidImportance.HIGH,
             vibrationPattern: [0, 200, 120, 200],
             lightColor: '#E6F419',
+            sound: 'default',
         });
+    }
+}
+
+async function ensureChannel(): Promise<void> {
+    initLocalNotifications();
+    if (channelPromise) {
+        await channelPromise;
     }
 }
 
@@ -72,7 +83,7 @@ export async function syncWorkoutReminders(
         return false;
     }
 
-    initLocalNotifications();
+    await ensureChannel();
     await cancelExistingReminders();
 
     if (!enabled) {
@@ -83,6 +94,7 @@ export async function syncWorkoutReminders(
     if (!granted) {
         return false;
     }
+    await ensureChannel();
 
     await Notifications.scheduleNotificationAsync({
         content: {
@@ -111,6 +123,7 @@ export async function scheduleTestWorkoutNotification(): Promise<boolean> {
     if (!granted) {
         return false;
     }
+    await ensureChannel();
 
     await Notifications.scheduleNotificationAsync({
         content: {
