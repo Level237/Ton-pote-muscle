@@ -5,9 +5,11 @@ Inclut les routers, la connexion DB, et le middleware.
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,6 +53,10 @@ app.include_router(catalog_router)
 app.include_router(challenges_router)
 app.include_router(training_router)
 app.include_router(exercises_router)
+
+static_dir = Path(__file__).resolve().parent / "static"
+static_dir.mkdir(exist_ok=True)
+app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 
 @app.get("/", tags=["Health"])

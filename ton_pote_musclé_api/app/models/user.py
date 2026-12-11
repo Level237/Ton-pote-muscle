@@ -25,6 +25,7 @@ class UserBase(SQLModel):
     phone: Optional[str] = Field(default=None, index=True, unique=True)
     user_name: Optional[str] = Field(default=None, index=True, unique=True)
     display_name: Optional[str] = None
+    avatar_url: Optional[str] = None
 
     gender: Optional[Gender] = None
     weight: Optional[float] = None

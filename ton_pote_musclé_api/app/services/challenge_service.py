@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.models.challenge import Challenge, ChallengeMembership
+from app.models.program import Program
 from app.models.user import User
 from app.schemas.challenges import (
     BoardMemberRead,
@@ -61,6 +62,7 @@ async def _to_challenge_read(
         description=challenge.description,
         palier=challenge.palier,
         program_id=challenge.program_id,
+        thumbnail_url=challenge.thumbnail_url,
         starts_on=challenge.starts_on,
         ends_on=challenge.ends_on,
         is_private=challenge.is_private,
@@ -143,11 +145,17 @@ async def create_private_challenge(
     ends_on = data.starts_on + timedelta(days=data.days - 1)
     title = data.title.strip() if data.title and data.title.strip() else "Défi privé · Amis"
 
+    prog_res = await session.execute(
+        select(Program.thumbnail_url).where(Program.slug == data.program_id)
+    )
+    program_thumb = prog_res.scalar_one_or_none()
+
     challenge = Challenge(
         title=title,
         description=f"Défi privé entre amis sur {data.days} jours ({weeks} semaines). Code : {code}.",
         palier="base",
         program_id=data.program_id,
+        thumbnail_url=program_thumb,
         starts_on=data.starts_on,
         ends_on=ends_on,
         is_private=True,

@@ -12,6 +12,7 @@ class ChallengeRead(BaseModel):
     description: str
     palier: str
     program_id: str
+    thumbnail_url: Optional[str] = None
     starts_on: date
     ends_on: date
     is_private: bool

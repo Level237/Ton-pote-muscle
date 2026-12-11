@@ -11,10 +11,11 @@ Ce fichier trace chaque étape réalisée entre `ton_pote_musclé_api` (FastAPI)
 ---
 
 ## Base de données & Migrations Alembic (Terminée)
-- Paquets installés dans `ton_pote_musclé_api/venv` : `asyncpg`, `python-jose[cryptography]`, `email-validator`, `alembic`.
+- Paquets installés dans `ton_pote_musclé_api/.venv` : `asyncpg`, `python-jose[cryptography]`, `email-validator`, `alembic`.
 - Correction de `app/models/exercise.py` (`sa_column=Column(JSON)` sur les listes) pour la compatibilité SQLAlchemy/Alembic.
 - Configuration d'Alembic async (`alembic.ini`, `migrations/env.py`, `migrations/script.py.mako`).
 - Migration initiale générée et appliquée (`36f370ec87ce_initial_schema`) : création des 10 tables (`users`, `exercises`, `programs`, `program_slots`, `workouts`, `workout_exercises`, `workout_logs`, `program_enrollments`, `challenges`, `challenge_memberships`).
+- Seeder idempotent [seed_catalog.py](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton_pote_musclé_api/scripts/seed_catalog.py) exécuté avec succès : **35 exercices, 13 séances, 6 programmes, 3 défis publics** insérés avec liens médias configurables via `MEDIA_BASE_URL` (et montage `/static` dans `main.py`).
 
 ---
 

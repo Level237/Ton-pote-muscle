@@ -14,6 +14,7 @@ class Challenge(SQLModel, table=True):
     description: str = Field(default="")
     palier: str = Field(default="base")
     program_id: str = Field(index=True)
+    thumbnail_url: Optional[str] = None
     starts_on: date
     ends_on: date
     is_private: bool = Field(default=False, index=True)

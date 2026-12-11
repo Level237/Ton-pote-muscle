@@ -32,6 +32,7 @@ class UserRead(BaseModel):
     id: UUID
     email: EmailStr
     display_name: Optional[str] = None
+    avatar_url: Optional[str] = None
     user_name: Optional[str] = None
     gender: Optional[Gender] = None
     weight: Optional[float] = None
@@ -51,6 +52,7 @@ class UserRead(BaseModel):
 
 class UserUpdate(BaseModel):
     display_name: Optional[str] = Field(default=None, max_length=60)
+    avatar_url: Optional[str] = Field(default=None, max_length=500)
     gender: Optional[Gender] = None
     weight: Optional[float] = Field(default=None, gt=0, lt=500)
     height_cm: Optional[float] = Field(default=None, gt=50, lt=300)

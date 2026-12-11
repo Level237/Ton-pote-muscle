@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "changez_cette_valeur_en_production"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 11520
     CORS_ORIGINS: list[str] = ["*"]
+    MEDIA_BASE_URL: str = "/static"
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
