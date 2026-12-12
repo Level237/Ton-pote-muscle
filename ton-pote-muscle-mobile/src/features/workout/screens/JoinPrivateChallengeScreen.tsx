@@ -12,6 +12,7 @@ import {
     programWorkoutCount,
     soloPrograms,
 } from '@/features/workout/data/programs';
+import { ApiError } from '@/lib/api';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -72,6 +73,13 @@ const JoinPrivateChallengeScreen = () => {
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             setCodeError(null);
             router.replace('/(workout)/challenge');
+        } catch (error) {
+            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            setCodeError(
+                error instanceof ApiError
+                    ? error.message
+                    : 'Impossible de rejoindre ce salon pour le moment.',
+            );
         } finally {
             setJoining(false);
         }

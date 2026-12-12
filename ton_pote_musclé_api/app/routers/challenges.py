@@ -1,3 +1,4 @@
+from datetime import date
 import html
 import re
 from uuid import UUID
@@ -129,6 +130,11 @@ async def redirect_join_invite(
         )
     )
     challenge = res.scalar_one_or_none()
+    is_expired = challenge is not None and challenge.ends_on < date.today()
+    if is_expired and challenge is not None:
+        challenge.invite_code = None
+        await session.flush()
+
     title = challenge.title if challenge else "Salon privé · Ton Pote Musclé"
 
     safe_code = html.escape(normalized)
@@ -137,6 +143,21 @@ async def redirect_join_invite(
     android_intent = (
         f"intent://join/{safe_code}#Intent;scheme=tonpotemuscle;"
         "package=com.tonpotemuscle.app;end"
+    )
+
+    body_cta = (
+        "<p>Ce défi privé est terminé. Le code d'invitation a expiré.</p>"
+        if is_expired
+        else f"""<p>Tu as été invité à rejoindre ce défi privé sur Ton Pote Musclé.</p>
+    <div class="code">{safe_code}</div>
+    <a class="btn" id="open-btn" href="{deep_link}">Ouvrir dans l'app</a>
+  </div>
+  <script>
+    var isAndroid = /Android/i.test(navigator.userAgent);
+    var target = isAndroid ? "{android_intent}" : "{deep_link}";
+    document.getElementById("open-btn").setAttribute("href", target);
+    window.location.replace(target);
+  </script>"""
     )
 
     page = f"""<!doctype html>
@@ -172,16 +193,7 @@ async def redirect_join_invite(
 <body>
   <div class="card">
     <h1>{safe_title}</h1>
-    <p>Tu as été invité à rejoindre ce défi privé sur Ton Pote Musclé.</p>
-    <div class="code">{safe_code}</div>
-    <a class="btn" id="open-btn" href="{deep_link}">Ouvrir dans l'app</a>
-  </div>
-  <script>
-    var isAndroid = /Android/i.test(navigator.userAgent);
-    var target = isAndroid ? "{android_intent}" : "{deep_link}";
-    document.getElementById("open-btn").setAttribute("href", target);
-    window.location.replace(target);
-  </script>
-</body>
+    {body_cta}
+  {"" if is_expired else ""}</body>
 </html>"""
     return HTMLResponse(content=page)

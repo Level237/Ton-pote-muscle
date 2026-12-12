@@ -5,7 +5,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import asc, delete, desc, func
+from sqlalchemy import asc, delete, desc, func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlmodel import select
@@ -110,12 +110,25 @@ async def _to_challenge_read(
     )
 
 
+async def _release_expired_private_codes(session: AsyncSession) -> None:
+    await session.execute(
+        update(Challenge)
+        .where(
+            Challenge.is_private == True,  # noqa: E712
+            Challenge.ends_on < date.today(),
+            Challenge.invite_code.is_not(None),
+        )
+        .values(invite_code=None)
+    )
+
+
 async def list_challenges(session: AsyncSession, user: User) -> list[ChallengeRead]:
+    today = date.today()
     stmt = (
         select(Challenge)
         .where(
             (Challenge.is_private == False)  # noqa: E712
-            | (Challenge.creator_id == user.id)
+            | ((Challenge.creator_id == user.id) & (Challenge.ends_on >= today))
         )
         .order_by(desc(Challenge.created_at))
     )
@@ -125,10 +138,14 @@ async def list_challenges(session: AsyncSession, user: User) -> list[ChallengeRe
 
 
 async def list_my_challenges(session: AsyncSession, user: User) -> list[ChallengeRead]:
+    today = date.today()
     stmt = (
         select(Challenge)
         .join(ChallengeMembership, ChallengeMembership.challenge_id == Challenge.id)
-        .where(ChallengeMembership.user_id == user.id)
+        .where(
+            ChallengeMembership.user_id == user.id,
+            (Challenge.is_private == False) | (Challenge.ends_on >= today),  # noqa: E712
+        )
         .order_by(desc(ChallengeMembership.joined_at))
     )
     res = await session.execute(stmt)
@@ -247,6 +264,8 @@ async def create_private_challenge(
     user: User,
     data: PrivateChallengeCreateRequest,
 ) -> ChallengeRead:
+    await _release_expired_private_codes(session)
+
     code = _generate_invite_code()
     for _ in range(5):
         exists = await session.execute(
@@ -305,6 +324,14 @@ async def join_private_by_code(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Aucun salon trouvé avec ce code.",
+        )
+
+    if challenge.ends_on < date.today():
+        challenge.invite_code = None
+        await session.flush()
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail="Ce défi privé est terminé, le code d'invitation a expiré.",
         )
 
     existing = await session.execute(

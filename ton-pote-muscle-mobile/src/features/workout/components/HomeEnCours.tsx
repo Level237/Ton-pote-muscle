@@ -10,6 +10,9 @@ import {
     type ChallengeSeason,
     type Palier,
 } from '@/features/workout/data/challenges';
+import {
+    formatIsoDate,
+} from '@/features/workout/data/privateChallenges';
 import { useProgramRuns } from '@/features/workout/data/programEnrollment';
 import { programsById, programWorkoutCount } from '@/features/workout/data/programs';
 import { fetchMyPrograms, type ApiProgramRun } from '@/features/workout/trainingApi';
@@ -95,9 +98,13 @@ export default function HomeEnCours() {
     const items = useMemo(() => {
         const next: EnCoursItem[] = [];
         const seenChallengeIds = new Set<string>();
+        const todayIso = formatIsoDate(new Date());
 
         if (remoteChallenges) {
             for (const item of remoteChallenges) {
+                if (item.is_private && item.ends_on < todayIso) {
+                    continue;
+                }
                 const key = (item.slug && challengeById[item.slug] ? item.slug : undefined) ?? item.id;
                 seenChallengeIds.add(key);
                 if (item.slug) {
@@ -141,7 +148,7 @@ export default function HomeEnCours() {
                 continue;
             }
             const season = challengeById[id];
-            if (!season) {
+            if (!season || (season.isPrivate && season.endsOn < todayIso)) {
                 continue;
             }
             const journey = buildChallengeJourney(season);

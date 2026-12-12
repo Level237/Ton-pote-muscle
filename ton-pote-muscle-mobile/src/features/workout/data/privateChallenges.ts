@@ -17,6 +17,7 @@ import {
     type ChallengeSeason,
 } from '@/features/workout/data/challenges';
 import { programsById } from '@/features/workout/data/programs';
+import { ApiError } from '@/lib/api';
 import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
@@ -295,7 +296,10 @@ export async function joinPrivateChallengeByCodeAsync(
     try {
         const remote = await joinPrivateChallengeByCodeRemote(normalized);
         return savePrivateChallenge(mapApiToPrivateChallenge(remote, false));
-    } catch {
+    } catch (error) {
+        if (error instanceof ApiError) {
+            throw error;
+        }
         return joinPrivateChallengeByCode(normalized);
     }
 }
