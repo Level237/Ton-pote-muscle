@@ -1,3 +1,4 @@
+import { consumePendingInviteCode } from '@/features/workout/data/inviteLinks';
 import ChallengesSection from '@/features/workout/components/ChallengesSection';
 import HeaderWorkout from '@/features/workout/components/HeaderWorkout';
 import HeroSection from '@/features/workout/components/HeroSection';
@@ -5,13 +6,30 @@ import HomeCalendar from '@/features/workout/components/HomeCalendar';
 import HomeEnCours from '@/features/workout/components/HomeEnCours';
 import ProgramSection from '@/features/workout/components/ProgramSection';
 import TargetedExerciseSection from '@/features/workout/components/TargetedExerciseSection';
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function HomeScreen() {
     const insets = useSafeAreaInsets();
+
+    useEffect(() => {
+        let active = true;
+        void consumePendingInviteCode().then((code) => {
+            if (!active || !code) {
+                return;
+            }
+            router.push({
+                pathname: '/(workout)/join-private-challenge',
+                params: { code },
+            });
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
 
     return (
         <View style={[styles.container, { paddingTop: insets.top }]}>

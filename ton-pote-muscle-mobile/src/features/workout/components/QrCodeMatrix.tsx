@@ -1,6 +1,9 @@
+import { Image } from 'expo-image';
 import QRCode from 'qrcode';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+
+const LOGO_ASSET = require('@/assets/images/app-icon.png');
 
 type QrCodeMatrixProps = {
     value: string;
@@ -8,6 +11,7 @@ type QrCodeMatrixProps = {
     color?: string;
     backgroundColor?: string;
     frameless?: boolean;
+    showLogo?: boolean;
 };
 
 export default function QrCodeMatrix({
@@ -16,13 +20,14 @@ export default function QrCodeMatrix({
     color = '#0D0D0E',
     backgroundColor = '#FFFFFF',
     frameless = false,
+    showLogo = true,
 }: QrCodeMatrixProps) {
     const matrix = useMemo(() => {
         if (!value) {
             return null;
         }
         try {
-            const qr = QRCode.create(value, { errorCorrectionLevel: 'M' });
+            const qr = QRCode.create(value, { errorCorrectionLevel: 'H' });
             const count = qr.modules.size;
             const rows: boolean[][] = [];
             for (let r = 0; r < count; r += 1) {
@@ -44,9 +49,11 @@ export default function QrCodeMatrix({
 
     const cellSize = Math.max(2, Math.floor(size / matrix.count));
     const exactSize = cellSize * matrix.count;
+    const badgeOuter = Math.round(exactSize * 0.24);
+    const badgeInner = badgeOuter - 8;
 
     const grid = (
-        <View style={{ width: exactSize, height: exactSize }}>
+        <View style={[styles.gridWrap, { width: exactSize, height: exactSize }]}>
             {matrix.rows.map((row, r) => (
                 <View key={r} style={styles.row}>
                     {row.map((filled, c) => (
@@ -61,6 +68,31 @@ export default function QrCodeMatrix({
                     ))}
                 </View>
             ))}
+
+            {showLogo ? (
+                <View
+                    pointerEvents="none"
+                    style={[
+                        styles.logoHalo,
+                        {
+                            width: badgeOuter,
+                            height: badgeOuter,
+                            borderRadius: Math.round(badgeOuter * 0.3),
+                            backgroundColor,
+                        },
+                    ]}
+                >
+                    <Image
+                        source={LOGO_ASSET}
+                        style={{
+                            width: badgeInner,
+                            height: badgeInner,
+                            borderRadius: Math.round(badgeInner * 0.24),
+                        }}
+                        contentFit="cover"
+                    />
+                </View>
+            ) : null}
         </View>
     );
 
@@ -78,7 +110,17 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    gridWrap: {
+        position: 'relative',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     row: {
         flexDirection: 'row',
+    },
+    logoHalo: {
+        position: 'absolute',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
 });
