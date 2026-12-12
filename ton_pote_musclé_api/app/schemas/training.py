@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field
 class ProgramRunRead(BaseModel):
     program_id: str
     completed_sessions: int
+    total_sessions: int = 0
+    progress_percent: int = 0
     enrolled_at: datetime
 
     model_config = {"from_attributes": True}

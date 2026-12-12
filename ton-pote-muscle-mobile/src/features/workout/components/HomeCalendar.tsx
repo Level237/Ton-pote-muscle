@@ -187,8 +187,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         paddingVertical: 12,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderTopWidth: 1,
+        borderBottomWidth: 1,
         borderColor: 'rgba(255,255,255,0.09)',
     },
     cell: {
@@ -207,7 +207,8 @@ const styles = StyleSheet.create({
     mark: {
         width: 32,
         height: 32,
-        borderRadius: 16,
+        borderRadius: 20,
+        borderColor: '#4c4c4c',
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -216,7 +217,7 @@ const styles = StyleSheet.create({
     },
     markToday: {
         borderWidth: 1.5,
-        borderColor: '#FAFAFA',
+        borderColor: '#D4D4D8',
     },
     date: {
         color: '#D4D4D8',

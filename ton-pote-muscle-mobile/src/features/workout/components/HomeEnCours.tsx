@@ -1,14 +1,23 @@
 import { COLORS } from '@/constants/colors';
+import { fetchMyChallenges, type ApiChallenge } from '@/features/workout/challengesApi';
 import { setActiveChallengeId, useJoinedChallenges } from '@/features/workout/data/challengeEnrollment';
 import { buildChallengeJourney } from '@/features/workout/data/challengeJourney';
-import { challengeById, challengeWeekCount, challengeWeekIndex } from '@/features/workout/data/challenges';
+import {
+    challengeById,
+    challengeSeasons,
+    challengeWeekCount,
+    challengeWeekIndex,
+    type ChallengeSeason,
+    type Palier,
+} from '@/features/workout/data/challenges';
 import { useProgramRuns } from '@/features/workout/data/programEnrollment';
 import { programsById, programWorkoutCount } from '@/features/workout/data/programs';
+import { fetchMyPrograms, type ApiProgramRun } from '@/features/workout/trainingApi';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import React, { useMemo } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 type EnCoursItem = {
@@ -17,7 +26,7 @@ type EnCoursItem = {
     title: string;
     meta: string;
     percent: number;
-    image: number;
+    image: number | { uri: string };
     onPress: () => void;
 };
 
@@ -34,11 +43,105 @@ export default function HomeEnCours() {
     const { width } = useWindowDimensions();
     const joined = useJoinedChallenges();
     const programRuns = useProgramRuns();
+    const [remoteChallenges, setRemoteChallenges] = useState<ApiChallenge[] | null>(null);
+    const [remotePrograms, setRemotePrograms] = useState<ApiProgramRun[] | null>(null);
+
+    useFocusEffect(
+        useCallback(() => {
+            let active = true;
+
+            void Promise.allSettled([fetchMyChallenges(), fetchMyPrograms()]).then(
+                ([challengesRes, programsRes]) => {
+                    if (!active) {
+                        return;
+                    }
+                    if (challengesRes.status === 'fulfilled' && Array.isArray(challengesRes.value)) {
+                        for (const item of challengesRes.value) {
+                            const key = item.slug ?? item.id;
+                            const local = challengeById[key] ?? challengeById[item.id];
+                            if (!local) {
+                                const programImg = programsById[item.program_id]?.image;
+                                const season: ChallengeSeason = {
+                                    id: key,
+                                    title: item.title,
+                                    description: item.description,
+                                    palier: (item.palier as Palier) || 'base',
+                                    programId: item.program_id,
+                                    startsOn: item.starts_on,
+                                    endsOn: item.ends_on,
+                                    image: programImg ?? challengeSeasons[0].image,
+                                    joinedCount: item.joined_count || 1,
+                                    open: true,
+                                    isPrivate: item.is_private,
+                                    inviteCode: item.invite_code ?? undefined,
+                                    periodWeeks: item.period_weeks,
+                                    createdByMe: item.created_by_me,
+                                };
+                                challengeById[season.id] = season;
+                            }
+                        }
+                        setRemoteChallenges(challengesRes.value);
+                    }
+                    if (programsRes.status === 'fulfilled' && Array.isArray(programsRes.value)) {
+                        setRemotePrograms(programsRes.value);
+                    }
+                },
+            );
+
+            return () => {
+                active = false;
+            };
+        }, []),
+    );
 
     const items = useMemo(() => {
         const next: EnCoursItem[] = [];
+        const seenChallengeIds = new Set<string>();
+
+        if (remoteChallenges) {
+            for (const item of remoteChallenges) {
+                const key = (item.slug && challengeById[item.slug] ? item.slug : undefined) ?? item.id;
+                seenChallengeIds.add(key);
+                if (item.slug) {
+                    seenChallengeIds.add(item.slug);
+                }
+                seenChallengeIds.add(item.id);
+
+                const local = (item.slug ? challengeById[item.slug] : undefined) ?? challengeById[item.id];
+                const programImg = programsById[item.program_id]?.image;
+                const total = item.total_sessions ?? 0;
+                const done = Math.min(item.done_count ?? 0, total || (item.done_count ?? 0));
+                const percent =
+                    typeof item.progress_percent === 'number'
+                        ? item.progress_percent
+                        : clampPercent(done, total);
+
+                const meta =
+                    total > 0
+                        ? `${done}/${total} séances`
+                        : local
+                          ? `Sem. ${challengeWeekIndex(local)}/${challengeWeekCount(local)}`
+                          : `${item.period_weeks} sem.`;
+
+                next.push({
+                    id: `challenge-${key}`,
+                    kind: 'Défi',
+                    title: item.title,
+                    meta,
+                    percent,
+                    image: local?.image ?? programImg ?? challengeSeasons[0].image,
+                    onPress: () => {
+                        setActiveChallengeId(key);
+                        router.push('/(workout)/challenge');
+                    },
+                });
+            }
+        }
 
         for (const id of joined) {
+            if (seenChallengeIds.has(id)) {
+                continue;
+            }
             const season = challengeById[id];
             if (!season) {
                 continue;
@@ -60,18 +163,44 @@ export default function HomeEnCours() {
             });
         }
 
-        for (const run of programRuns) {
-            const program = programsById[run.programId];
+        const remoteProgramMap = new Map<string, ApiProgramRun>();
+        if (remotePrograms) {
+            for (const run of remotePrograms) {
+                remoteProgramMap.set(run.program_id, run);
+            }
+        }
+
+        const programIds = new Set<string>([
+            ...(remotePrograms?.map((r) => r.program_id) ?? []),
+            ...programRuns.map((r) => r.programId),
+        ]);
+
+        for (const programId of programIds) {
+            const program = programsById[programId];
             if (!program?.image) {
                 continue;
             }
-            const total = programWorkoutCount(program);
+            const remote = remoteProgramMap.get(programId);
+            const local = programRuns.find((r) => r.programId === programId);
+
+            const total =
+                remote && typeof remote.total_sessions === 'number' && remote.total_sessions > 0
+                    ? remote.total_sessions
+                    : programWorkoutCount(program);
+            const completed = remote
+                ? remote.completed_sessions
+                : (local?.completedSessions ?? 0);
+            const percent =
+                remote && typeof remote.progress_percent === 'number' && (remote.total_sessions ?? 0) > 0
+                    ? remote.progress_percent
+                    : clampPercent(completed, total);
+
             next.push({
                 id: `program-${program.id}`,
                 kind: 'Programme',
                 title: program.title,
-                meta: `${run.completedSessions}/${total} séances`,
-                percent: clampPercent(run.completedSessions, total),
+                meta: `${Math.min(completed, total)}/${total} séances`,
+                percent,
                 image: program.image,
                 onPress: () => {
                     router.push({
@@ -83,7 +212,7 @@ export default function HomeEnCours() {
         }
 
         return next;
-    }, [joined, programRuns]);
+    }, [joined, programRuns, remoteChallenges, remotePrograms]);
 
     if (items.length === 0) {
         return null;

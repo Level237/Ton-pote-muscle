@@ -20,6 +20,9 @@ class ChallengeRead(BaseModel):
     period_weeks: int
     created_by_me: bool = False
     joined_count: int = 0
+    done_count: int = 0
+    total_sessions: int = 0
+    progress_percent: int = 0
 
 
 class PrivateChallengeCreateRequest(BaseModel):
@@ -69,5 +72,6 @@ class ChallengeJourneyRead(BaseModel):
     challenge_id: UUID
     done_count: int
     total_sessions: int
+    progress_percent: int = 0
     current_day: int
     days: list[JourneyDayRead] = []

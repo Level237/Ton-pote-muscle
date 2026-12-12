@@ -5,8 +5,17 @@ Ce fichier trace chaque étape réalisée entre `ton_pote_musclé_api` (FastAPI)
 ---
 
 ## État global
-- **Étape en cours** : Étapes 0 à 5 terminées + **Base PostgreSQL migrée & seedée** + **Accueil (`ProgramSection`, `ChallengesSection`) et `ChallengeRankingScreen` connectés à l'API** !
+- **Étape en cours** : Étapes 0 à 5 terminées + **Base PostgreSQL migrée & seedée** + **Accueil (`HomeEnCours`, `ProgramSection`, `ChallengesSection`), Parcours (`ChallengeMapScreen`) et Classement multi-divisions (`ChallengeRankingScreen`) connectés à l'API** !
 - **Prochaine action recommandée** : Synchroniser le tunnel d'onboarding `(goal)` vers `PATCH /me` (Point 1).
+
+---
+
+## Progression réelle « En cours » Backend ↔ Mobile (Terminée)
+- **Backend (`GET /me/programs`, `GET /me/challenges`, `GET /challenges/{id}/journey`)** :
+  - [training.py](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton_pote_musclé_api/app/schemas/training.py) & [training_service.py](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton_pote_musclé_api/app/services/training_service.py) : `ProgramRunRead` retourne désormais `total_sessions` et `progress_percent` calculés depuis `ProgramSlot` (`kind != "rest"`).
+  - [challenges.py](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton_pote_musclé_api/app/schemas/challenges.py), [challenge_service.py](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton_pote_musclé_api/app/services/challenge_service.py) & [challenges.py (router)](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton_pote_musclé_api/app/routers/challenges.py) : ajout de `GET /me/challenges` retournant les défis rejoints avec `done_count`, `total_sessions` et `progress_percent` calculés en lot depuis `ProgramSlot` + `WorkoutLog` (sans N+1).
+- **Mobile (`HomeEnCours.tsx`)** :
+  - [HomeEnCours.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/components/HomeEnCours.tsx) rafraîchit `GET /me/challenges` et `GET /me/programs` au focus (`useFocusEffect`) pour afficher le pourcentage réel et le compteur `X/Y séances` directement issus du backend, avec fallback local hors ligne.
 
 ---
 

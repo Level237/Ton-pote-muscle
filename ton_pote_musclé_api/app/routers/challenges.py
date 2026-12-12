@@ -26,6 +26,14 @@ async def list_challenges(
     return await challenge_service.list_challenges(session, current_user)
 
 
+@challenges_router.get("/me/challenges", response_model=list[ChallengeRead])
+async def list_my_challenges(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    return await challenge_service.list_my_challenges(session, current_user)
+
+
 @challenges_router.post("/challenges/{identifier}/join", response_model=ChallengeRead)
 async def join_challenge(
     identifier: str,

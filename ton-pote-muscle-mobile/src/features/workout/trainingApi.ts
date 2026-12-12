@@ -3,6 +3,8 @@ import { api } from '@/lib/api';
 export type ApiProgramRun = {
     program_id: string;
     completed_sessions: number;
+    total_sessions?: number;
+    progress_percent?: number;
     enrolled_at: string;
 };
 

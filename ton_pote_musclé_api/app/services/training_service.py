@@ -3,9 +3,11 @@ from uuid import UUID
 
 from sqlalchemy import desc
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 from sqlmodel import select
 
 from app.models.enrollment import ProgramEnrollment
+from app.models.program import Program
 from app.models.user import User
 from app.models.workoutlog import WorkoutLog
 from app.schemas.training import (
@@ -22,6 +24,62 @@ def _to_uuid_or_none(value: str) -> UUID | None:
         return UUID(value)
     except ValueError:
         return None
+
+
+def _compute_percent(done: int, total: int) -> int:
+    if total <= 0:
+        return 0
+    return min(100, round((max(0, done) / total) * 100))
+
+
+async def _program_workout_counts(
+    session: AsyncSession,
+    program_ids: list[str],
+) -> dict[str, int]:
+    if not program_ids:
+        return {}
+
+    slugs: list[str] = []
+    uuids: list[UUID] = []
+    for pid in program_ids:
+        parsed = _to_uuid_or_none(pid)
+        if parsed is not None:
+            uuids.append(parsed)
+        else:
+            slugs.append(pid)
+
+    conditions = []
+    if slugs:
+        conditions.append(Program.slug.in_(slugs))
+    if uuids:
+        conditions.append(Program.id.in_(uuids))
+    if not conditions:
+        return {}
+
+    clause = conditions[0] if len(conditions) == 1 else (conditions[0] | conditions[1])
+    stmt = select(Program).options(selectinload(Program.slots)).where(clause)
+    res = await session.execute(stmt)
+
+    counts: dict[str, int] = {}
+    for prog in res.scalars().all():
+        total = sum(1 for slot in prog.slots if slot.kind != "rest")
+        counts[prog.slug] = total
+        counts[str(prog.id)] = total
+    return counts
+
+
+def _to_program_run_read(
+    enrollment: ProgramEnrollment,
+    counts: dict[str, int],
+) -> ProgramRunRead:
+    total = counts.get(enrollment.program_id, 0)
+    return ProgramRunRead(
+        program_id=enrollment.program_id,
+        completed_sessions=enrollment.completed_sessions,
+        total_sessions=total,
+        progress_percent=_compute_percent(enrollment.completed_sessions, total),
+        enrolled_at=enrollment.enrolled_at,
+    )
 
 
 async def join_program(
@@ -45,7 +103,8 @@ async def join_program(
         await session.flush()
         await session.refresh(enrollment)
 
-    return ProgramRunRead.model_validate(enrollment)
+    counts = await _program_workout_counts(session, [enrollment.program_id])
+    return _to_program_run_read(enrollment, counts)
 
 
 async def list_user_programs(
@@ -58,7 +117,12 @@ async def list_user_programs(
         .order_by(desc(ProgramEnrollment.updated_at))
     )
     result = await session.execute(stmt)
-    return [ProgramRunRead.model_validate(item) for item in result.scalars().all()]
+    enrollments = result.scalars().all()
+    counts = await _program_workout_counts(
+        session,
+        [item.program_id for item in enrollments],
+    )
+    return [_to_program_run_read(item, counts) for item in enrollments]
 
 
 async def complete_workout(

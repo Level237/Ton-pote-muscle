@@ -7,6 +7,7 @@ export type ApiChallenge = {
     description: string;
     palier: string;
     program_id: string;
+    thumbnail_url?: string | null;
     starts_on: string;
     ends_on: string;
     is_private: boolean;
@@ -14,6 +15,9 @@ export type ApiChallenge = {
     period_weeks: number;
     created_by_me: boolean;
     joined_count: number;
+    done_count?: number;
+    total_sessions?: number;
+    progress_percent?: number;
 };
 
 export type ApiBoardMember = {
@@ -42,6 +46,10 @@ export type ApiChallengeBoard = {
 
 export function fetchChallenges() {
     return api.get<ApiChallenge[]>('/challenges');
+}
+
+export function fetchMyChallenges() {
+    return api.get<ApiChallenge[]>('/me/challenges');
 }
 
 export function joinChallengeRemote(identifier: string) {
@@ -90,6 +98,7 @@ export type ApiChallengeJourney = {
     challenge_id: string;
     done_count: number;
     total_sessions: number;
+    progress_percent?: number;
     current_day: number;
     days: ApiJourneyDay[];
 };

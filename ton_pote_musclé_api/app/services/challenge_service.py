@@ -73,6 +73,9 @@ async def _to_challenge_read(
     session: AsyncSession,
     challenge: Challenge,
     user: User,
+    *,
+    done_count: int = 0,
+    total_sessions: int = 0,
 ) -> ChallengeRead:
     count_res = await session.execute(
         select(func.count(ChallengeMembership.id)).where(
@@ -80,6 +83,11 @@ async def _to_challenge_read(
         )
     )
     joined_count = int(count_res.scalar() or 0)
+    progress_percent = (
+        min(100, round((max(0, done_count) / total_sessions) * 100))
+        if total_sessions > 0
+        else 0
+    )
 
     return ChallengeRead(
         id=challenge.id,
@@ -96,6 +104,9 @@ async def _to_challenge_read(
         period_weeks=challenge.period_weeks,
         created_by_me=challenge.creator_id == user.id,
         joined_count=joined_count,
+        done_count=done_count,
+        total_sessions=total_sessions,
+        progress_percent=progress_percent,
     )
 
 
@@ -111,6 +122,84 @@ async def list_challenges(session: AsyncSession, user: User) -> list[ChallengeRe
     res = await session.execute(stmt)
     items = res.scalars().all()
     return [await _to_challenge_read(session, item, user) for item in items]
+
+
+async def list_my_challenges(session: AsyncSession, user: User) -> list[ChallengeRead]:
+    stmt = (
+        select(Challenge)
+        .join(ChallengeMembership, ChallengeMembership.challenge_id == Challenge.id)
+        .where(ChallengeMembership.user_id == user.id)
+        .order_by(desc(ChallengeMembership.joined_at))
+    )
+    res = await session.execute(stmt)
+    challenges = res.scalars().all()
+    if not challenges:
+        return []
+
+    program_ids = list({c.program_id for c in challenges})
+    slugs: list[str] = []
+    uuids: list[UUID] = []
+    for pid in program_ids:
+        try:
+            uuids.append(UUID(pid))
+        except ValueError:
+            slugs.append(pid)
+
+    programs_by_key: dict[str, Program] = {}
+    conditions = []
+    if slugs:
+        conditions.append(Program.slug.in_(slugs))
+    if uuids:
+        conditions.append(Program.id.in_(uuids))
+    if conditions:
+        clause = conditions[0] if len(conditions) == 1 else (conditions[0] | conditions[1])
+        prog_res = await session.execute(
+            select(Program).options(selectinload(Program.slots)).where(clause)
+        )
+        for prog in prog_res.scalars().all():
+            programs_by_key[prog.slug] = prog
+            programs_by_key[str(prog.id)] = prog
+
+    logs_res = await session.execute(
+        select(WorkoutLog).where(
+            WorkoutLog.user_id == user.id,
+            WorkoutLog.program_slug.in_(program_ids),
+        )
+    )
+    logs_by_program: dict[str, list[WorkoutLog]] = {}
+    for log in logs_res.scalars().all():
+        if log.program_slug:
+            logs_by_program.setdefault(log.program_slug, []).append(log)
+
+    results: list[ChallengeRead] = []
+    for challenge in challenges:
+        prog = programs_by_key.get(challenge.program_id)
+        slots = sorted(prog.slots, key=lambda s: s.day_number) if prog else []
+        prog_logs = logs_by_program.get(challenge.program_id, [])
+        done_days = {log.day_number for log in prog_logs if log.day_number is not None}
+        done_dates = {log.completed_at.date() for log in prog_logs}
+
+        done_count = 0
+        total_sessions = 0
+        for slot in slots:
+            if slot.kind == "rest":
+                continue
+            total_sessions += 1
+            slot_date = challenge.starts_on + timedelta(days=slot.day_number - 1)
+            if slot.day_number in done_days or slot_date in done_dates:
+                done_count += 1
+
+        results.append(
+            await _to_challenge_read(
+                session,
+                challenge,
+                user,
+                done_count=done_count,
+                total_sessions=total_sessions,
+            )
+        )
+
+    return results
 
 
 async def join_challenge(
@@ -382,10 +471,17 @@ async def get_challenge_journey(
             )
         )
 
+    progress_percent = (
+        min(100, round((done_count / total_sessions) * 100))
+        if total_sessions > 0
+        else 0
+    )
+
     return ChallengeJourneyRead(
         challenge_id=challenge.id,
         done_count=done_count,
         total_sessions=total_sessions,
+        progress_percent=progress_percent,
         current_day=current_day,
         days=days,
     )
