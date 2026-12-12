@@ -1,4 +1,7 @@
 import { COLORS } from '@/constants/colors';
+import ChallengeShareModal, {
+    hasPrivateInvite,
+} from '@/features/workout/components/ChallengeShareModal';
 import GradientScrim from '@/features/workout/components/GradientScrim';
 import LeagueEmblem from '@/features/workout/components/LeagueEmblem';
 import { defis } from '@/features/workout/constants/images';
@@ -16,7 +19,7 @@ import {
     programsById,
 } from '@/features/workout/data/programs';
 import {
-    MIN_RANKING_MEMBERS,
+    minRankingMembersFor,
     MIN_SESSION_MEMBERS,
     shareChallengeSeason,
     useChallengeBoard,
@@ -25,7 +28,7 @@ import { workoutsById } from '@/features/workout/data/workouts';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import {
     Dimensions,
     Image,
@@ -60,12 +63,23 @@ function formatShortDate(iso: string): string {
 
 export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps) {
     const insets = useSafeAreaInsets();
+    const [shareOpen, setShareOpen] = useState(false);
     const scrollY = useSharedValue(0);
     const { board, totalMembers: boardCount } = useChallengeBoard(season);
     const mine = findMemberLeague(board, CURRENT_USER_ID);
     const totalMembers = boardCount || season.joinedCount || 1;
     const canStartSession = totalMembers >= MIN_SESSION_MEMBERS;
-    const rankingReady = totalMembers >= MIN_RANKING_MEMBERS;
+    const minRankingMembers = minRankingMembersFor(season);
+    const rankingReady = totalMembers >= minRankingMembers;
+
+    const handleShare = () => {
+        if (hasPrivateInvite(season)) {
+            void Haptics.selectionAsync();
+            setShareOpen(true);
+            return;
+        }
+        shareChallengeSeason(season);
+    };
     const inactiveCount = board.reduce(
         (sum, league) => sum + league.members.filter((m) => m.inactive).length,
         0,
@@ -148,7 +162,7 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
                     </Animated.Text>
 
                     <Pressable
-                        onPress={() => shareChallengeSeason(season)}
+                        onPress={handleShare}
                         hitSlop={12}
                         accessibilityRole="button"
                         accessibilityLabel="Partager le défi"
@@ -223,7 +237,7 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
                                     ) : null}
                                 </Text>
                                 <Text style={styles.metricLabel}>
-                                    {rankingReady ? 'Classement' : `${totalMembers}/${MIN_RANKING_MEMBERS}`}
+                                    {rankingReady ? 'Classement' : `${totalMembers}/${minRankingMembers}`}
                                 </Text>
                             </View>
                             <View style={styles.vDivider} />
@@ -252,7 +266,7 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
                         </Pressable>
                     ) : (
                         <Pressable
-                            onPress={() => shareChallengeSeason(season)}
+                            onPress={handleShare}
                             style={({ pressed }) => [styles.lockedCta, pressed && styles.pressed]}
                         >
                             <View style={styles.lockedIcon}>
@@ -371,6 +385,12 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
                     color={canStartSession ? '#A1A1AA' : '#71717A'}
                 />
             </Pressable>
+
+            <ChallengeShareModal
+                visible={shareOpen}
+                season={season}
+                onClose={() => setShareOpen(false)}
+            />
         </View>
     );
 }

@@ -1,3 +1,4 @@
+import ChallengeShareModal from '@/features/workout/components/ChallengeShareModal';
 import type { ChallengeSeason } from '@/features/workout/data/challenges';
 import { challengeWeekCount, challengeWeekIndex } from '@/features/workout/data/challenges';
 import {
@@ -8,7 +9,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type ChallengeSettingsScreenProps = {
@@ -18,6 +19,7 @@ type ChallengeSettingsScreenProps = {
 export default function ChallengeSettingsScreen({ season }: ChallengeSettingsScreenProps) {
     const insets = useSafeAreaInsets();
     const [reminders, setReminders] = useState(true);
+    const [shareMode, setShareMode] = useState<'qr' | 'code' | null>(null);
     const week = challengeWeekIndex(season);
     const weeks = challengeWeekCount(season);
     const isCreator = isCreatedPrivateChallenge(season);
@@ -73,21 +75,43 @@ export default function ChallengeSettingsScreen({ season }: ChallengeSettingsScr
                     </View>
                 </View>
                 {isCreator ? (
-                    <Pressable
-                        onPress={() => {
-                            void Haptics.selectionAsync();
-                            void Share.share({
-                                message: `Rejoins mon défi "${season.title}" sur Ton Pote Musclé avec le code : ${season.inviteCode}`,
-                            }).catch(() => undefined);
-                        }}
-                        style={({ pressed }) => [styles.row, styles.rowLast, pressed && styles.pressed]}
-                    >
-                        <View style={styles.rowCopy}>
-                            <Text style={styles.rowTitle}>Code d&apos;invitation</Text>
-                            <Text style={styles.rowSub}>{season.inviteCode}</Text>
-                        </View>
-                        <MaterialCommunityIcons name="share-variant-outline" size={18} color="#A1A1AA" />
-                    </Pressable>
+                    <>
+                        <Pressable
+                            onPress={() => {
+                                void Haptics.selectionAsync();
+                                setShareMode('code');
+                            }}
+                            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                        >
+                            <View style={styles.rowCopy}>
+                                <Text style={styles.rowTitle}>Code d&apos;invitation</Text>
+                                <Text style={styles.rowSub}>{season.inviteCode}</Text>
+                            </View>
+                            <MaterialCommunityIcons
+                                name="share-variant-outline"
+                                size={18}
+                                color="#A1A1AA"
+                            />
+                        </Pressable>
+
+                        <Pressable
+                            onPress={() => {
+                                void Haptics.selectionAsync();
+                                setShareMode('qr');
+                            }}
+                            style={({ pressed }) => [
+                                styles.row,
+                                styles.rowLast,
+                                pressed && styles.pressed,
+                            ]}
+                        >
+                            <View style={styles.rowCopy}>
+                                <Text style={styles.rowTitle}>QR code du salon</Text>
+                                <Text style={styles.rowSub}>Afficher pour faire scanner</Text>
+                            </View>
+                            <MaterialCommunityIcons name="qrcode" size={18} color="#A1A1AA" />
+                        </Pressable>
+                    </>
                 ) : null}
             </View>
 
@@ -108,6 +132,12 @@ export default function ChallengeSettingsScreen({ season }: ChallengeSettingsScr
                     <MaterialCommunityIcons name="chevron-right" size={18} color="#EF4444" />
                 </Pressable>
             )}
+            <ChallengeShareModal
+                visible={shareMode !== null}
+                season={season}
+                initialMode={shareMode ?? 'qr'}
+                onClose={() => setShareMode(null)}
+            />
         </View>
     );
 }

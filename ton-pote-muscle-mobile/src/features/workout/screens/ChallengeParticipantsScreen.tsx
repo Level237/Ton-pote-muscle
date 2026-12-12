@@ -7,7 +7,7 @@ import {
     type LeagueTierMeta,
 } from '@/features/workout/data/leagues';
 import {
-    MIN_RANKING_MEMBERS,
+    minRankingMembersFor,
     useChallengeBoard,
 } from '@/features/workout/data/useChallengeBoard';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -104,7 +104,7 @@ const ParticipantsSkeleton = React.memo(function ParticipantsSkeleton({
 export default function ChallengeParticipantsScreen({ season }: ChallengeParticipantsScreenProps) {
     const insets = useSafeAreaInsets();
     const { board, totalMembers } = useChallengeBoard(season);
-    const rankingReady = totalMembers >= MIN_RANKING_MEMBERS;
+    const rankingReady = totalMembers >= minRankingMembersFor(season);
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState<'all' | 'inactive' | string>('all');
     const [initialLoading, setInitialLoading] = useState(true);

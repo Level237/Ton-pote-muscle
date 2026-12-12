@@ -1,6 +1,11 @@
 import { COLORS } from '@/constants/colors';
+import QrCodeMatrix from '@/features/workout/components/QrCodeMatrix';
 import {
-    createPrivateChallenge,
+    buildPrivateInviteShareMessage,
+    buildPrivateInviteUrl,
+} from '@/features/workout/data/inviteLinks';
+import {
+    createPrivateChallengeAsync,
     formatIsoDate,
     nextMondayDate,
     type PrivateChallenge,
@@ -18,6 +23,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
+    ActivityIndicator,
     KeyboardAvoidingView,
     Platform,
     Pressable,
@@ -57,6 +63,7 @@ const CreatePrivateChallengeScreen = () => {
 
     const [salonTitle, setSalonTitle] = useState(`${program.title} · Amis`);
     const [startOption, setStartOption] = useState<StartOption>('monday');
+    const [creating, setCreating] = useState(false);
     const [created, setCreated] = useState<PrivateChallenge | null>(null);
 
     const startDate = useMemo(
@@ -65,17 +72,30 @@ const CreatePrivateChallengeScreen = () => {
     );
     const endDate = useMemo(() => addDays(startDate, program.days - 1), [startDate, program.days]);
 
-    const handleCreate = () => {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        if (!joined) {
-            joinProgram(program.id);
+    const inviteUrl = useMemo(
+        () => (created ? buildPrivateInviteUrl(created.inviteCode) : ''),
+        [created],
+    );
+
+    const handleCreate = async () => {
+        if (creating) {
+            return;
         }
-        const challenge = createPrivateChallenge({
-            programId: program.id,
-            startsOn: formatIsoDate(startDate),
-            title: salonTitle,
-        });
-        setCreated(challenge);
+        setCreating(true);
+        try {
+            if (!joined) {
+                joinProgram(program.id);
+            }
+            const challenge = await createPrivateChallengeAsync({
+                programId: program.id,
+                startsOn: formatIsoDate(startDate),
+                title: salonTitle,
+            });
+            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            setCreated(challenge);
+        } finally {
+            setCreating(false);
+        }
     };
 
     const handleShare = () => {
@@ -84,7 +104,11 @@ const CreatePrivateChallengeScreen = () => {
         }
         void Haptics.selectionAsync();
         void Share.share({
-            message: `Rejoins mon défi "${created.title}" sur Ton Pote Musclé (${program.days} jours) avec le code : ${created.inviteCode}`,
+            message: buildPrivateInviteShareMessage({
+                title: created.title,
+                inviteCode: created.inviteCode,
+                days: program.days,
+            }),
         }).catch(() => undefined);
     };
 
@@ -92,10 +116,8 @@ const CreatePrivateChallengeScreen = () => {
         if (!created) {
             return;
         }
-        router.replace({
-            pathname: '/(workout)/challenge-detail',
-            params: { id: created.id, kind: 'challenge', title: created.title },
-        });
+        void Haptics.selectionAsync();
+        router.replace('/(workout)/challenge');
     };
 
     return (
@@ -110,7 +132,9 @@ const CreatePrivateChallengeScreen = () => {
                 >
                     <MaterialCommunityIcons name="arrow-left" size={22} color="#FAFAFA" />
                 </Pressable>
-                <Text style={styles.headerTitle}>Défi privé</Text>
+                <Text style={styles.headerTitle}>
+                    {created ? 'Invitation privée' : 'Créer un défi privé'}
+                </Text>
                 <View style={styles.headerSpacer} />
             </View>
 
@@ -126,58 +150,81 @@ const CreatePrivateChallengeScreen = () => {
                         { paddingBottom: insets.bottom + 110 },
                     ]}
                 >
-                    <View style={styles.programRow}>
-                        {program.image ? (
-                            <Image
-                                source={program.image}
-                                style={styles.programThumb}
-                                contentFit="cover"
-                            />
-                        ) : null}
-                        <View style={styles.programInfo}>
-                            <Text style={styles.programTitle} numberOfLines={1}>
-                                {program.title}
-                            </Text>
-                            <Text style={styles.programMeta}>
-                                {program.days} jours · {sessions} séances · ~{minutes} min
-                            </Text>
-                        </View>
-                    </View>
-
-                    <View style={styles.divider} />
-
                     {created ? (
-                        <View style={styles.readyWrap}>
-                            <View style={styles.readyHeader}>
-                                <Text style={styles.readyTitle}>Salon prêt</Text>
-                                <Text style={styles.readySub}>
-                                    Partage ce code à tes amis pour démarrer du{' '}
-                                    {formatFrenchDate(startDate)} au {formatFrenchDate(endDate)}.
+                        <View style={styles.passContainer}>
+                            <View style={styles.passIdentity}>
+                                {program.image ? (
+                                    <Image
+                                        source={program.image}
+                                        style={styles.passAvatar}
+                                        contentFit="cover"
+                                    />
+                                ) : null}
+                                <Text style={styles.passTitle} numberOfLines={2}>
+                                    {created.title}
+                                </Text>
+                                <Text style={styles.passMeta}>
+                                    Du {formatFrenchDate(startDate)} au {formatFrenchDate(endDate)} ·{' '}
+                                    {program.days} jours
                                 </Text>
                             </View>
 
-                            <View style={styles.codeBlock}>
-                                <Text style={styles.codeValue} selectable>
+                            <View style={styles.qrPaper}>
+                                <QrCodeMatrix value={inviteUrl} size={196} frameless />
+                                <Text style={styles.qrPaperCode} selectable>
                                     {created.inviteCode}
                                 </Text>
-                                <Pressable
-                                    onPress={handleShare}
-                                    hitSlop={8}
-                                    style={({ pressed }) => [styles.sharePill, pressed && styles.pressed]}
-                                >
-                                    <MaterialCommunityIcons
-                                        name="share-variant-outline"
-                                        size={16}
-                                        color="#FAFAFA"
-                                    />
-                                    <Text style={styles.sharePillLabel}>Partager</Text>
-                                </Pressable>
                             </View>
+
+                            <Text style={styles.passCaption}>
+                                Scanne ce QR code avec la caméra pour rejoindre le salon.
+                            </Text>
+
+                            <Pressable
+                                onPress={handleShare}
+                                style={({ pressed }) => [
+                                    styles.shareSecondaryBtn,
+                                    pressed && styles.pressed,
+                                ]}
+                            >
+                                <MaterialCommunityIcons
+                                    name="share-variant-outline"
+                                    size={17}
+                                    color="#FAFAFA"
+                                />
+                                <Text style={styles.shareSecondaryLabel}>
+                                    Partager le code et le lien
+                                </Text>
+                            </Pressable>
                         </View>
                     ) : (
                         <>
-                            <View style={styles.field}>
-                                <Text style={styles.fieldLabel}>Nom du salon</Text>
+                            <View style={styles.programCard}>
+                                {program.image ? (
+                                    <Image
+                                        source={program.image}
+                                        style={styles.programThumb}
+                                        contentFit="cover"
+                                    />
+                                ) : null}
+                                <View style={styles.programInfo}>
+                                    <Text style={styles.programTitle} numberOfLines={1}>
+                                        {program.title}
+                                    </Text>
+                                    <Text style={styles.programMeta}>
+                                        {sessions} séances · ~{minutes} min
+                                    </Text>
+                                </View>
+                                <View style={styles.durationTag}>
+                                    <Text style={styles.durationTagText}>{program.days} j</Text>
+                                </View>
+                            </View>
+
+                            <View style={styles.section}>
+                                <View style={styles.sectionHeaderRow}>
+                                    <Text style={styles.sectionLabel}>NOM DU SALON</Text>
+                                    <Text style={styles.charCount}>{salonTitle.length}/48</Text>
+                                </View>
                                 <TextInput
                                     value={salonTitle}
                                     onChangeText={setSalonTitle}
@@ -189,8 +236,8 @@ const CreatePrivateChallengeScreen = () => {
                                 />
                             </View>
 
-                            <View style={styles.field}>
-                                <Text style={styles.fieldLabel}>Date de départ</Text>
+                            <View style={styles.section}>
+                                <Text style={styles.sectionLabel}>CALENDRIER</Text>
                                 <View style={styles.segmented}>
                                     {(
                                         [
@@ -223,27 +270,47 @@ const CreatePrivateChallengeScreen = () => {
                                         );
                                     })}
                                 </View>
-                                <Text style={styles.fieldHint}>
-                                    Du {formatFrenchDate(startDate)} au {formatFrenchDate(endDate)}
-                                </Text>
+
+                                <View style={styles.dateRangeCard}>
+                                    <View style={styles.dateCol}>
+                                        <Text style={styles.dateKey}>Début</Text>
+                                        <Text style={styles.dateVal}>
+                                            {formatFrenchDate(startDate)}
+                                        </Text>
+                                    </View>
+                                    <MaterialCommunityIcons
+                                        name="arrow-right"
+                                        size={16}
+                                        color="#52525B"
+                                    />
+                                    <View style={[styles.dateCol, styles.dateColEnd]}>
+                                        <Text style={styles.dateKey}>Fin</Text>
+                                        <Text style={styles.dateVal}>
+                                            {formatFrenchDate(endDate)}
+                                        </Text>
+                                    </View>
+                                </View>
                             </View>
 
-                            <View style={styles.specList}>
-                                <View style={styles.specRow}>
-                                    <Text style={styles.specKey}>Durée</Text>
-                                    <Text style={styles.specVal}>
-                                        {program.days} jours ({weeks} semaines)
-                                    </Text>
-                                </View>
-                                <View style={styles.specDivider} />
-                                <View style={styles.specRow}>
-                                    <Text style={styles.specKey}>Séances</Text>
-                                    <Text style={styles.specVal}>{sessions}</Text>
-                                </View>
-                                <View style={styles.specDivider} />
-                                <View style={styles.specRow}>
-                                    <Text style={styles.specKey}>Accès</Text>
-                                    <Text style={styles.specVal}>Privé sur invitation</Text>
+                            <View style={styles.section}>
+                                <Text style={styles.sectionLabel}>RÉCAPITULATIF</Text>
+                                <View style={styles.specCard}>
+                                    <View style={styles.specRow}>
+                                        <Text style={styles.specKey}>Durée</Text>
+                                        <Text style={styles.specVal}>
+                                            {program.days} jours ({weeks} sem.)
+                                        </Text>
+                                    </View>
+                                    <View style={styles.specDivider} />
+                                    <View style={styles.specRow}>
+                                        <Text style={styles.specKey}>Séances prévues</Text>
+                                        <Text style={styles.specVal}>{sessions}</Text>
+                                    </View>
+                                    <View style={styles.specDivider} />
+                                    <View style={styles.specRow}>
+                                        <Text style={styles.specKey}>Accès</Text>
+                                        <Text style={styles.specVal}>QR code & code privé</Text>
+                                    </View>
                                 </View>
                             </View>
                         </>
@@ -254,11 +321,20 @@ const CreatePrivateChallengeScreen = () => {
             <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
                 <Pressable
                     onPress={created ? handleOpenSalon : handleCreate}
-                    style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
+                    disabled={creating}
+                    style={({ pressed }) => [
+                        styles.cta,
+                        pressed && styles.ctaPressed,
+                        creating && styles.ctaDisabled,
+                    ]}
                 >
-                    <Text style={styles.ctaLabel}>
-                        {created ? 'Ouvrir le salon' : 'Créer le défi privé'}
-                    </Text>
+                    {creating ? (
+                        <ActivityIndicator color="#111111" />
+                    ) : (
+                        <Text style={styles.ctaLabel}>
+                            {created ? 'Ouvrir le salon' : 'Créer le salon privé'}
+                        </Text>
+                    )}
                 </Pressable>
             </View>
         </View>
@@ -280,6 +356,8 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         paddingBottom: 14,
         backgroundColor: '#0D0D0E',
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: 'rgba(255,255,255,0.06)',
     },
     backBtn: {
         width: 36,
@@ -289,7 +367,7 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         color: '#FAFAFA',
-        fontSize: 17,
+        fontSize: 16,
         fontWeight: '700',
         letterSpacing: -0.2,
     },
@@ -298,19 +376,24 @@ const styles = StyleSheet.create({
     },
     scroll: {
         paddingHorizontal: 20,
-        paddingTop: 8,
+        paddingTop: 18,
         gap: 24,
     },
-    programRow: {
+    programCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 14,
+        gap: 12,
+        backgroundColor: '#141416',
+        borderRadius: 16,
+        padding: 12,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: 'rgba(255,255,255,0.08)',
     },
     programThumb: {
         width: 52,
         height: 52,
-        borderRadius: 12,
-        backgroundColor: '#18181B',
+        borderRadius: 11,
+        backgroundColor: '#1C1C20',
     },
     programInfo: {
         flex: 1,
@@ -318,9 +401,9 @@ const styles = StyleSheet.create({
     },
     programTitle: {
         color: '#FAFAFA',
-        fontSize: 18,
+        fontSize: 16,
         fontWeight: '700',
-        letterSpacing: -0.3,
+        letterSpacing: -0.2,
     },
     programMeta: {
         color: '#8E8E93',
@@ -328,38 +411,62 @@ const styles = StyleSheet.create({
         fontWeight: '500',
         fontVariant: ['tabular-nums'],
     },
-    divider: {
-        height: StyleSheet.hairlineWidth,
-        backgroundColor: 'rgba(255,255,255,0.08)',
+    durationTag: {
+        backgroundColor: '#1F1F23',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 8,
     },
-    field: {
+    durationTagText: {
+        color: '#D4D4D8',
+        fontSize: 12,
+        fontWeight: '700',
+        fontVariant: ['tabular-nums'],
+    },
+    section: {
         gap: 10,
     },
-    fieldLabel: {
-        color: '#A1A1AA',
-        fontSize: 13,
+    sectionHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    sectionLabel: {
+        color: '#71717A',
+        fontSize: 11,
+        fontWeight: '700',
+        letterSpacing: 0.8,
+    },
+    charCount: {
+        color: '#52525B',
+        fontSize: 11,
         fontWeight: '600',
+        fontVariant: ['tabular-nums'],
     },
     input: {
-        backgroundColor: '#161618',
-        borderRadius: 12,
+        backgroundColor: '#141416',
+        borderRadius: 14,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: 'rgba(255,255,255,0.08)',
         paddingHorizontal: 14,
         paddingVertical: 14,
         color: '#FAFAFA',
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: '600',
     },
     segmented: {
         flexDirection: 'row',
-        backgroundColor: '#161618',
-        borderRadius: 12,
+        backgroundColor: '#141416',
+        borderRadius: 14,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: 'rgba(255,255,255,0.08)',
         padding: 4,
         gap: 4,
     },
     segment: {
         flex: 1,
         paddingVertical: 11,
-        borderRadius: 9,
+        borderRadius: 10,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -374,16 +481,40 @@ const styles = StyleSheet.create({
     segmentTextActive: {
         color: '#FAFAFA',
     },
-    fieldHint: {
+    dateRangeCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#141416',
+        borderRadius: 14,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: 'rgba(255,255,255,0.08)',
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+    },
+    dateCol: {
+        gap: 2,
+    },
+    dateColEnd: {
+        alignItems: 'flex-end',
+    },
+    dateKey: {
         color: '#71717A',
-        fontSize: 13,
+        fontSize: 11,
+        fontWeight: '600',
+    },
+    dateVal: {
+        color: '#FAFAFA',
+        fontSize: 14,
+        fontWeight: '700',
         fontVariant: ['tabular-nums'],
     },
-    specList: {
-        marginTop: 4,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderBottomWidth: StyleSheet.hairlineWidth,
+    specCard: {
+        backgroundColor: '#141416',
+        borderRadius: 16,
+        borderWidth: StyleSheet.hairlineWidth,
         borderColor: 'rgba(255,255,255,0.08)',
+        paddingHorizontal: 16,
     },
     specRow: {
         flexDirection: 'row',
@@ -393,7 +524,7 @@ const styles = StyleSheet.create({
     },
     specDivider: {
         height: StyleSheet.hairlineWidth,
-        backgroundColor: 'rgba(255,255,255,0.08)',
+        backgroundColor: 'rgba(255,255,255,0.07)',
     },
     specKey: {
         color: '#8E8E93',
@@ -405,51 +536,72 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         fontVariant: ['tabular-nums'],
     },
-    readyWrap: {
+    passContainer: {
+        alignItems: 'center',
+        paddingTop: 12,
         gap: 20,
     },
-    readyHeader: {
+    passIdentity: {
+        alignItems: 'center',
         gap: 6,
     },
-    readyTitle: {
-        color: '#FAFAFA',
-        fontSize: 22,
-        fontWeight: '700',
-        letterSpacing: -0.4,
+    passAvatar: {
+        width: 60,
+        height: 60,
+        borderRadius: 16,
+        backgroundColor: '#1C1C20',
+        marginBottom: 4,
     },
-    readySub: {
-        color: '#8E8E93',
-        fontSize: 14,
-        lineHeight: 20,
-    },
-    codeBlock: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#161618',
-        borderRadius: 14,
-        paddingVertical: 14,
-        paddingHorizontal: 16,
-    },
-    codeValue: {
+    passTitle: {
         color: '#FAFAFA',
         fontSize: 20,
         fontWeight: '800',
-        letterSpacing: 1.4,
+        letterSpacing: -0.4,
+        textAlign: 'center',
+    },
+    passMeta: {
+        color: '#8E8E93',
+        fontSize: 13,
+        fontWeight: '500',
         fontVariant: ['tabular-nums'],
     },
-    sharePill: {
+    qrPaper: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 24,
+        padding: 20,
+        paddingBottom: 16,
+        alignItems: 'center',
+        gap: 14,
+    },
+    qrPaperCode: {
+        color: '#0D0D0E',
+        fontSize: 17,
+        fontWeight: '800',
+        letterSpacing: 2.4,
+        fontVariant: ['tabular-nums'],
+    },
+    passCaption: {
+        color: '#8E8E93',
+        fontSize: 13,
+        lineHeight: 19,
+        textAlign: 'center',
+        maxWidth: 260,
+    },
+    shareSecondaryBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
-        backgroundColor: '#27272A',
-        paddingHorizontal: 14,
-        paddingVertical: 9,
-        borderRadius: 20,
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: '#1A1A1E',
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: 'rgba(255,255,255,0.12)',
+        paddingHorizontal: 20,
+        paddingVertical: 13,
+        borderRadius: 24,
     },
-    sharePillLabel: {
+    shareSecondaryLabel: {
         color: '#FAFAFA',
-        fontSize: 13,
+        fontSize: 14,
         fontWeight: '600',
     },
     footer: {
@@ -469,6 +621,9 @@ const styles = StyleSheet.create({
     ctaPressed: {
         transform: [{ scale: 0.985 }],
         opacity: 0.92,
+    },
+    ctaDisabled: {
+        opacity: 0.7,
     },
     ctaLabel: {
         color: '#111111',

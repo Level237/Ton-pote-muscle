@@ -1,6 +1,8 @@
 import {
     createPrivateChallengeRemote,
     deletePrivateChallengeRemote,
+    joinPrivateChallengeByCodeRemote,
+    type ApiChallenge,
 } from '@/features/workout/challengesApi';
 import { defis } from '@/features/workout/constants/images';
 import {
@@ -183,6 +185,71 @@ export function deletePrivateChallenge(id: string): boolean {
     return true;
 }
 
+function mapApiToPrivateChallenge(
+    remote: ApiChallenge,
+    createdByMeFallback: boolean,
+): PrivateChallenge {
+    const program = programsById[remote.program_id];
+    const inviteCode = remote.invite_code ?? generateCode();
+    return {
+        id: remote.id,
+        title: remote.title,
+        description: remote.description,
+        palier: (remote.palier as ChallengeSeason['palier']) || 'base',
+        programId: remote.program_id,
+        startsOn: remote.starts_on,
+        endsOn: remote.ends_on,
+        image: program?.image ?? defis.defis1,
+        joinedCount: remote.joined_count || 1,
+        open: true,
+        isPrivate: true,
+        inviteCode,
+        periodWeeks: remote.period_weeks,
+        createdByMe: remote.created_by_me ?? createdByMeFallback,
+    };
+}
+
+function savePrivateChallenge(item: PrivateChallenge): PrivateChallenge {
+    privateList = [
+        item,
+        ...privateList.filter(
+            (existing) => existing.id !== item.id && existing.inviteCode !== item.inviteCode,
+        ),
+    ];
+    registerSeason(item);
+    joinChallenge(item.id);
+    setActiveChallengeId(item.id);
+    persist();
+    emit();
+    return item;
+}
+
+export async function createPrivateChallengeAsync(input: {
+    programId: string;
+    startsOn: string;
+    title?: string;
+}): Promise<PrivateChallenge> {
+    const program = programsById[input.programId];
+    const days = program?.days ?? 28;
+    const customTitle = input.title?.trim();
+    const resolvedTitle =
+        customTitle && customTitle.length > 0
+            ? customTitle
+            : `${program?.title ?? 'Défi privé'} · Amis`;
+
+    try {
+        const remote = await createPrivateChallengeRemote({
+            programId: input.programId,
+            startsOn: input.startsOn,
+            days,
+            title: resolvedTitle,
+        });
+        return savePrivateChallenge(mapApiToPrivateChallenge(remote, true));
+    } catch {
+        return createPrivateChallenge(input);
+    }
+}
+
 export function createPrivateChallenge(input: {
     programId: string;
     startsOn: string;
@@ -205,28 +272,32 @@ export function createPrivateChallenge(input: {
         startsOn: input.startsOn,
         endsOn,
         image: program?.image ?? defis.defis1,
-        joinedCount: 5,
+        joinedCount: 1,
         open: true,
         isPrivate: true,
         inviteCode,
         periodWeeks: weeks,
         createdByMe: true,
     };
-    created.joinedCount = 1;
 
-    privateList = [created, ...privateList];
-    registerSeason(created);
-    joinChallenge(created.id);
-    setActiveChallengeId(created.id);
-    persist();
-    emit();
-    void createPrivateChallengeRemote({
-        programId: input.programId,
-        startsOn: input.startsOn,
-        days,
-        title: created.title,
-    }).catch(() => undefined);
-    return created;
+    return savePrivateChallenge(created);
+}
+
+export async function joinPrivateChallengeByCodeAsync(
+    rawCode: string,
+): Promise<PrivateChallenge | null> {
+    const clean = rawCode.trim().toUpperCase();
+    if (clean.length < 4) {
+        return null;
+    }
+    const normalized = clean.startsWith('TPM-') ? clean : `TPM-${clean}`;
+
+    try {
+        const remote = await joinPrivateChallengeByCodeRemote(normalized);
+        return savePrivateChallenge(mapApiToPrivateChallenge(remote, false));
+    } catch {
+        return joinPrivateChallengeByCode(normalized);
+    }
 }
 
 export function joinPrivateChallengeByCode(rawCode: string): PrivateChallenge | null {

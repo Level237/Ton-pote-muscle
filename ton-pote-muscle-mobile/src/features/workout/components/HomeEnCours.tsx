@@ -59,26 +59,24 @@ export default function HomeEnCours() {
                         for (const item of challengesRes.value) {
                             const key = item.slug ?? item.id;
                             const local = challengeById[key] ?? challengeById[item.id];
-                            if (!local) {
-                                const programImg = programsById[item.program_id]?.image;
-                                const season: ChallengeSeason = {
-                                    id: key,
-                                    title: item.title,
-                                    description: item.description,
-                                    palier: (item.palier as Palier) || 'base',
-                                    programId: item.program_id,
-                                    startsOn: item.starts_on,
-                                    endsOn: item.ends_on,
-                                    image: programImg ?? challengeSeasons[0].image,
-                                    joinedCount: item.joined_count || 1,
-                                    open: true,
-                                    isPrivate: item.is_private,
-                                    inviteCode: item.invite_code ?? undefined,
-                                    periodWeeks: item.period_weeks,
-                                    createdByMe: item.created_by_me,
-                                };
-                                challengeById[season.id] = season;
-                            }
+                            const programImg = programsById[item.program_id]?.image;
+                            const season: ChallengeSeason = {
+                                id: local?.id ?? key,
+                                title: item.title,
+                                description: item.description,
+                                palier: (item.palier as Palier) || local?.palier || 'base',
+                                programId: item.program_id,
+                                startsOn: item.starts_on,
+                                endsOn: item.ends_on,
+                                image: local?.image ?? programImg ?? challengeSeasons[0].image,
+                                joinedCount: item.joined_count || local?.joinedCount || 1,
+                                open: local?.open ?? true,
+                                isPrivate: item.is_private || local?.isPrivate,
+                                inviteCode: item.invite_code ?? local?.inviteCode,
+                                periodWeeks: item.period_weeks || local?.periodWeeks,
+                                createdByMe: item.created_by_me || local?.createdByMe,
+                            };
+                            challengeById[season.id] = season;
                         }
                         setRemoteChallenges(challengesRes.value);
                     }

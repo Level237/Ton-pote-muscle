@@ -1,4 +1,7 @@
 import { COLORS } from '@/constants/colors';
+import ChallengeShareModal, {
+    hasPrivateInvite,
+} from '@/features/workout/components/ChallengeShareModal';
 import LeagueEmblem from '@/features/workout/components/LeagueEmblem';
 import LeagueRankRow from '@/features/workout/components/LeagueRankRow';
 import { CURRENT_USER_ID } from '@/features/workout/data/challengeMembers';
@@ -16,7 +19,7 @@ import {
     type LeagueMember,
 } from '@/features/workout/data/leagues';
 import {
-    MIN_RANKING_MEMBERS,
+    minRankingMembersFor,
     shareChallengeSeason,
     useChallengeBoard,
 } from '@/features/workout/data/useChallengeBoard';
@@ -176,7 +179,9 @@ export default function ChallengeRankingScreen({ season }: ChallengeRankingScree
     const [selectedDivision, setSelectedDivision] = useState(mine?.league.division ?? 1);
     const [initialLoading, setInitialLoading] = useState(true);
     const [switching, setSwitching] = useState(false);
-    const rankingLocked = totalMembers < MIN_RANKING_MEMBERS;
+    const [shareOpen, setShareOpen] = useState(false);
+    const minRankingMembers = minRankingMembersFor(season);
+    const rankingLocked = totalMembers < minRankingMembers;
 
     const contentOpacity = useSharedValue(0);
 
@@ -311,27 +316,38 @@ export default function ChallengeRankingScreen({ season }: ChallengeRankingScree
                     </View>
                     <Text style={styles.lockedTitle}>Classement non disponible</Text>
                     <Text style={styles.lockedSub}>
-                        Il faut plus de 5 participants pour ouvrir le classement de ce défi.
+                        {season.isPrivate
+                            ? 'Invite au moins un ami pour ouvrir le classement de ce défi privé.'
+                            : 'Il faut plus de 5 participants pour ouvrir le classement de ce défi.'}
                     </Text>
 
-                    <View style={styles.lockedProgressWrap}>
-                        <View style={styles.lockedProgressTrack}>
-                            <View
-                                style={[
-                                    styles.lockedProgressFill,
-                                    {
-                                        width: `${Math.min(100, Math.round((totalMembers / MIN_RANKING_MEMBERS) * 100))}%`,
-                                    },
-                                ]}
-                            />
+                    {!season.isPrivate ? (
+                        <View style={styles.lockedProgressWrap}>
+                            <View style={styles.lockedProgressTrack}>
+                                <View
+                                    style={[
+                                        styles.lockedProgressFill,
+                                        {
+                                            width: `${Math.min(100, Math.round((totalMembers / minRankingMembers) * 100))}%`,
+                                        },
+                                    ]}
+                                />
+                            </View>
+                            <Text style={styles.lockedCount}>
+                                {totalMembers} / {minRankingMembers} participants
+                            </Text>
                         </View>
-                        <Text style={styles.lockedCount}>
-                            {totalMembers} / {MIN_RANKING_MEMBERS} participants
-                        </Text>
-                    </View>
+                    ) : null}
 
                     <Pressable
-                        onPress={() => shareChallengeSeason(season)}
+                        onPress={() => {
+                            if (hasPrivateInvite(season)) {
+                                void Haptics.selectionAsync();
+                                setShareOpen(true);
+                                return;
+                            }
+                            shareChallengeSeason(season);
+                        }}
                         style={({ pressed }) => [styles.shareBtn, pressed && styles.pressed]}
                     >
                         <MaterialCommunityIcons name="share-variant-outline" size={18} color="#111111" />
@@ -479,6 +495,12 @@ export default function ChallengeRankingScreen({ season }: ChallengeRankingScree
                     )}
                 </>
             )}
+
+            <ChallengeShareModal
+                visible={shareOpen}
+                season={season}
+                onClose={() => setShareOpen(false)}
+            />
         </View>
     );
 }

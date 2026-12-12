@@ -19,6 +19,13 @@ Ce fichier trace chaque étape réalisée entre `ton_pote_musclé_api` (FastAPI)
 
 ---
 
+## QR code réel & Deep Link défi privé V1 (Terminée)
+- **Génération QR JS pur (0 rebuild natif)** : [QrCodeMatrix.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/components/QrCodeMatrix.tsx) (via `qrcode`) + [inviteLinks.ts](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/data/inviteLinks.ts) générant `tonpotemuscle://join/TPM-XXXX` (surchargeable en `https://...` via `EXPO_PUBLIC_INVITE_BASE_URL`).
+- **Deep Link Expo Router** : [\[code\].tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/app/join/%5Bcode%5D.tsx) redirige automatiquement vers [JoinPrivateChallengeScreen.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/screens/JoinPrivateChallengeScreen.tsx) avec le code pré-rempli et appel `POST /private-challenges/join`.
+- **Création restructurée** : [CreatePrivateChallengeScreen.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/screens/CreatePrivateChallengeScreen.tsx) restructuré en sections propres (`NOM DU SALON`, `CALENDRIER`, `RÉCAPITULATIF`), puis carte d'invitation avec vrai QR code scannable + code réel renvoyé par `POST /private-challenges`, et QR code réaffichable depuis [ChallengeSettingsScreen.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/screens/ChallengeSettingsScreen.tsx).
+
+---
+
 ## Connexion UI Accueil & Classement (Terminée)
 - [ProgramSection.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/components/ProgramSection.tsx) : charge les programmes depuis `GET /programs` avec fallback local instantané.
 - [ChallengesSection.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/components/ChallengesSection.tsx) : charge les défis et salons privés depuis `GET /challenges` avec fallback local.

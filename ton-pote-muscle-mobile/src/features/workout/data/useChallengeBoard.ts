@@ -1,6 +1,7 @@
 import { fetchChallengeBoard } from '@/features/workout/challengesApi';
 import { boardForChallenge, CURRENT_USER_ID } from '@/features/workout/data/challengeMembers';
 import type { ChallengeSeason } from '@/features/workout/data/challenges';
+import { buildPrivateInviteShareMessage } from '@/features/workout/data/inviteLinks';
 import type { LeagueDivision, LeagueMember } from '@/features/workout/data/leagues';
 import type { PrivateChallenge } from '@/features/workout/data/privateChallenges';
 import * as Haptics from 'expo-haptics';
@@ -8,14 +9,22 @@ import { useEffect, useMemo, useState } from 'react';
 import { Share } from 'react-native';
 
 export const MIN_RANKING_MEMBERS = 6;
+export const MIN_PRIVATE_RANKING_MEMBERS = 2;
 export const MIN_SESSION_MEMBERS = 2;
+
+export function minRankingMembersFor(season: ChallengeSeason): number {
+    return season.isPrivate ? MIN_PRIVATE_RANKING_MEMBERS : MIN_RANKING_MEMBERS;
+}
 
 export function shareChallengeSeason(season: ChallengeSeason) {
     void Haptics.selectionAsync();
     const priv = season as Partial<PrivateChallenge>;
     const message =
         priv.isPrivate && priv.inviteCode
-            ? `Rejoins mon défi « ${season.title} » sur Ton Pote Musclé avec le code : ${priv.inviteCode}`
+            ? buildPrivateInviteShareMessage({
+                  title: season.title,
+                  inviteCode: priv.inviteCode,
+              })
             : `Rejoins le défi « ${season.title} » sur Ton Pote Musclé !`;
     void Share.share({ message }).catch(() => undefined);
 }

@@ -43,6 +43,10 @@ const ChallengesSection = () => {
                         image: local?.image ?? programImg ?? challengeSeasons[0].image,
                         joinedCount: item.joined_count || local?.joinedCount || 1,
                         open: local?.open ?? true,
+                        isPrivate: item.is_private || local?.isPrivate,
+                        inviteCode: item.invite_code ?? local?.inviteCode,
+                        periodWeeks: item.period_weeks || local?.periodWeeks,
+                        createdByMe: item.created_by_me || local?.createdByMe,
                     };
                     challengeById[season.id] = season;
                     return season;

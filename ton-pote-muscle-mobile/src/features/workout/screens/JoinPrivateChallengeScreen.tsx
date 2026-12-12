@@ -1,8 +1,9 @@
 import { COLORS } from '@/constants/colors';
 import ProgramCard from '@/features/workout/components/ProgramCard';
 import { programmes } from '@/features/workout/constants/images';
+import { normalizeInviteCode } from '@/features/workout/data/inviteLinks';
 import {
-    joinPrivateChallengeByCode,
+    joinPrivateChallengeByCodeAsync,
     usePrivateChallenges,
 } from '@/features/workout/data/privateChallenges';
 import { useProgramRuns } from '@/features/workout/data/programEnrollment';
@@ -13,9 +14,10 @@ import {
 } from '@/features/workout/data/programs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+    ActivityIndicator,
     FlatList,
     KeyboardAvoidingView,
     Platform,
@@ -32,25 +34,47 @@ const FALLBACK = [programmes.program1, programmes.program2, programmes.program3]
 
 const JoinPrivateChallengeScreen = () => {
     const insets = useSafeAreaInsets();
+    const params = useLocalSearchParams<{ code?: string }>();
+    const incomingCode = useMemo(() => {
+        const raw = Array.isArray(params.code) ? params.code[0] : params.code;
+        return raw ? normalizeInviteCode(raw) : '';
+    }, [params.code]);
+
     const runs = useProgramRuns();
     const privateChallenges = usePrivateChallenges();
     const availablePrograms = useMemo(() => {
         const usedIds = new Set(privateChallenges.map((c) => c.programId));
         return soloPrograms.filter((program) => !usedIds.has(program.id));
     }, [privateChallenges]);
-    const [codeInput, setCodeInput] = useState('');
+    const [codeInput, setCodeInput] = useState(incomingCode);
     const [codeError, setCodeError] = useState<string | null>(null);
+    const [joining, setJoining] = useState(false);
 
-    const handleJoin = () => {
-        const joinedChallenge = joinPrivateChallengeByCode(codeInput);
-        if (!joinedChallenge) {
-            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            setCodeError('Entre un code valide (4 caractères minimum).');
+    useEffect(() => {
+        if (incomingCode) {
+            setCodeInput(incomingCode);
+            setCodeError(null);
+        }
+    }, [incomingCode]);
+
+    const handleJoin = async () => {
+        if (joining) {
             return;
         }
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setCodeError(null);
-        router.replace('/(workout)/challenge');
+        setJoining(true);
+        try {
+            const joinedChallenge = await joinPrivateChallengeByCodeAsync(codeInput);
+            if (!joinedChallenge) {
+                void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                setCodeError('Entre un code valide (4 caractères minimum).');
+                return;
+            }
+            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            setCodeError(null);
+            router.replace('/(workout)/challenge');
+        } finally {
+            setJoining(false);
+        }
     };
 
     const handleCreateForProgram = (programId: string) => {
@@ -116,13 +140,29 @@ const JoinPrivateChallengeScreen = () => {
                             onSubmitEditing={handleJoin}
                             style={styles.input}
                         />
+                        {incomingCode ? (
+                            <Text style={styles.detectedHint}>
+                                Code détecté depuis le lien d&apos;invitation
+                            </Text>
+                        ) : null}
                         {codeError ? <Text style={styles.errorText}>{codeError}</Text> : null}
 
                         <Pressable
-                            onPress={handleJoin}
-                            style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
+                            onPress={() => {
+                                void handleJoin();
+                            }}
+                            disabled={joining}
+                            style={({ pressed }) => [
+                                styles.cta,
+                                pressed && styles.ctaPressed,
+                                joining && styles.ctaDisabled,
+                            ]}
                         >
-                            <Text style={styles.ctaLabel}>Rejoindre le salon</Text>
+                            {joining ? (
+                                <ActivityIndicator color="#111111" />
+                            ) : (
+                                <Text style={styles.ctaLabel}>Rejoindre le salon</Text>
+                            )}
                         </Pressable>
                     </View>
 
@@ -236,6 +276,11 @@ const styles = StyleSheet.create({
         letterSpacing: 1.4,
         fontVariant: ['tabular-nums'],
     },
+    detectedHint: {
+        color: '#A1A1AA',
+        fontSize: 12,
+        fontWeight: '600',
+    },
     errorText: {
         color: '#F87171',
         fontSize: 13,
@@ -252,6 +297,9 @@ const styles = StyleSheet.create({
     ctaPressed: {
         transform: [{ scale: 0.985 }],
         opacity: 0.92,
+    },
+    ctaDisabled: {
+        opacity: 0.7,
     },
     ctaLabel: {
         color: '#111111',
