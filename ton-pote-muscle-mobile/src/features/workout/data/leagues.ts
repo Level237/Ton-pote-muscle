@@ -52,18 +52,18 @@ export function leagueTier(division: number, totalDivisions: number): LeagueTier
             icon: 'crown',
         },
         {
+            name: 'Argent',
+            accent: '#CBD5E1',
+            surface: '#1E2530',
+            bevel: '#12171E',
+            icon: 'shield-star',
+        },
+        {
             name: 'Bronze',
             accent: '#E08A5E',
             surface: '#301E15',
             bevel: '#1D110C',
             icon: 'medal',
-        },
-        {
-            name: 'Argent',
-            accent: '#94A3B8',
-            surface: '#1E2530',
-            bevel: '#12171E',
-            icon: 'shield-star',
         },
     ];
 

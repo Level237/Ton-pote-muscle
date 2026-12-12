@@ -18,6 +18,7 @@ import {
     type LeagueDivision,
     type LeagueMember,
 } from '@/features/workout/data/leagues';
+import { checkAndRecordLeagueUpgrade } from '@/features/workout/data/leagueProgress';
 import {
     minRankingMembersFor,
     shareChallengeSeason,
@@ -174,7 +175,15 @@ const RankingSkeleton = React.memo(function RankingSkeleton({
 
 export default function ChallengeRankingScreen({ season }: ChallengeRankingScreenProps) {
     const insets = useSafeAreaInsets();
-    const { board, totalMembers } = useChallengeBoard(season);
+    const {
+        board,
+        totalMembers,
+        isRemote,
+        myLeagueTier,
+        myRank,
+        myPoints,
+        myDivisionSize,
+    } = useChallengeBoard(season);
     const mine = findMemberLeague(board, CURRENT_USER_ID);
     const [selectedDivision, setSelectedDivision] = useState(mine?.league.division ?? 1);
     const [initialLoading, setInitialLoading] = useState(true);
@@ -182,6 +191,43 @@ export default function ChallengeRankingScreen({ season }: ChallengeRankingScree
     const [shareOpen, setShareOpen] = useState(false);
     const minRankingMembers = minRankingMembersFor(season);
     const rankingLocked = totalMembers < minRankingMembers;
+
+    useEffect(() => {
+        if (!isRemote || rankingLocked || !myLeagueTier) {
+            return;
+        }
+        let active = true;
+        void checkAndRecordLeagueUpgrade(season.id, myLeagueTier).then((event) => {
+            if (!active || !event) {
+                return;
+            }
+            if (event.kind === 'welcome') {
+                router.push({
+                    pathname: '/(workout)/league-upgrade',
+                    params: { toTier: event.toTier },
+                });
+                return;
+            }
+            const rankStr =
+                myRank && myDivisionSize
+                    ? `${myRank}${myRank === 1 ? 'er' : 'e'} / ${myDivisionSize}`
+                    : undefined;
+            const pointsStr = myPoints > 0 ? `${myPoints} pts` : undefined;
+            router.push({
+                pathname: '/(workout)/league-upgrade',
+                params: {
+                    direction: event.kind === 'demotion' ? 'down' : 'up',
+                    fromTier: event.fromTier,
+                    toTier: event.toTier,
+                    ...(rankStr ? { rank: rankStr } : {}),
+                    ...(pointsStr ? { points: pointsStr } : {}),
+                },
+            });
+        });
+        return () => {
+            active = false;
+        };
+    }, [isRemote, myDivisionSize, myLeagueTier, myPoints, myRank, rankingLocked, season.id]);
 
     const contentOpacity = useSharedValue(0);
 

@@ -49,6 +49,7 @@ class BoardMemberRead(BaseModel):
 
 class BoardDivisionRead(BaseModel):
     division: int
+    tier_key: str = "bronze"
     label: str
     members: list[BoardMemberRead] = []
 
@@ -57,6 +58,10 @@ class ChallengeBoardRead(BaseModel):
     challenge_id: UUID
     is_private: bool
     division_label: str
+    my_league_tier: Optional[str] = None
+    my_rank: Optional[int] = None
+    my_points: int = 0
+    my_division_size: int = 0
     divisions: list[BoardDivisionRead] = []
     members: list[BoardMemberRead] = []
 

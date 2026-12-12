@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 
 type LeagueEmblemProps = {
     tier: LeagueTierMeta;
-    size?: '2xs' | 'xs' | 'sm' | 'md' | 'lg';
+    size?: '2xs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
     active?: boolean;
 };
 
@@ -16,12 +16,14 @@ const DIMENSIONS = {
     sm: { box: 76, icon: 28 },
     md: { box: 68, icon: 26 },
     lg: { box: 96, icon: 36 },
+    xl: { box: 156, icon: 58 },
 } as const;
 
 const LEAGUE_IMAGES: Partial<Record<LeagueTierMeta['name'], number>> = {
     Obsidienne: require('@/assets/images/leagues/league-obsidienne.svg'),
     'Ligue Unique': require('@/assets/images/leagues/league-obsidienne.svg'),
     Or: require('@/assets/images/leagues/league-or.svg'),
+    Argent: require('@/assets/images/leagues/league-argent.svg'),
     Bronze: require('@/assets/images/leagues/league-bronze.svg'),
 };
 

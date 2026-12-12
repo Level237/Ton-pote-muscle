@@ -36,15 +36,28 @@ export function shareChallengeSeason(season: ChallengeSeason) {
 export function useChallengeBoard(season: ChallengeSeason) {
     const fallbackBoard = useMemo(() => boardForChallenge(season.id), [season.id]);
     const [remoteBoard, setRemoteBoard] = useState<LeagueDivision[] | null>(null);
+    const [myMeta, setMyMeta] = useState<{
+        tier: string | null;
+        rank: number | null;
+        points: number;
+        divisionSize: number;
+    }>({ tier: null, rank: null, points: 0, divisionSize: 0 });
 
     useEffect(() => {
         let active = true;
         setRemoteBoard(null);
+        setMyMeta({ tier: null, rank: null, points: 0, divisionSize: 0 });
         void fetchChallengeBoard(season.id)
             .then((res) => {
                 if (!active) {
                     return;
                 }
+                setMyMeta({
+                    tier: res.my_league_tier ?? null,
+                    rank: res.my_rank ?? null,
+                    points: res.my_points ?? 0,
+                    divisionSize: res.my_division_size ?? 0,
+                });
                 const mapMember = (m: (typeof res.members)[number]): LeagueMember => {
                     const parsedAvatar =
                         parseCharacterAvatar(m.avatar_url) ?? fallbackCharacterForId(m.user_id);
@@ -96,6 +109,10 @@ export function useChallengeBoard(season: ChallengeSeason) {
         board,
         totalMembers,
         isRemote: remoteBoard !== null,
+        myLeagueTier: myMeta.tier,
+        myRank: myMeta.rank,
+        myPoints: myMeta.points,
+        myDivisionSize: myMeta.divisionSize,
     };
 }
 

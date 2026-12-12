@@ -33,6 +33,7 @@ export type ApiBoardMember = {
 
 export type ApiBoardDivision = {
     division: number;
+    tier_key?: string;
     label: string;
     members: ApiBoardMember[];
 };
@@ -41,6 +42,10 @@ export type ApiChallengeBoard = {
     challenge_id: string;
     is_private: boolean;
     division_label: string;
+    my_league_tier?: string | null;
+    my_rank?: number | null;
+    my_points?: number;
+    my_division_size?: number;
     divisions?: ApiBoardDivision[];
     members: ApiBoardMember[];
 };

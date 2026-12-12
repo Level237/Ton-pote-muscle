@@ -39,6 +39,17 @@ Ce fichier trace chaque étape réalisée entre `ton_pote_musclé_api` (FastAPI)
 
 ---
 
+## Ligues réelles hebdomadaires & Promotion 3D (Terminée)
+- **Backend (`ton_pote_musclé_api`)** :
+  - Migration Alembic `8515d942a553_add_league_tier_and_weekly_evaluation` appliquée : `challenge_memberships.league_tier` (défaut `"bronze"`, `"unique"` pour les salons privés) et `challenges.last_evaluated_week`.
+  - [challenge_service.py](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton_pote_musclé_api/app/services/challenge_service.py) : évaluation hebdomadaire paresseuse et idempotente (`_evaluate_completed_weeks`) qui promeut le Top actif (`bronze → argent → or → obsidienne`) **et relègue les inactifs / bas du classement** (`obsidienne → or → argent → bronze`) en fin de semaine, et expose `my_league_tier`, `my_rank`, `my_points`, `my_division_size` dans `GET /challenges/{id}/board`.
+  - [training_service.py](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton_pote_musclé_api/app/services/training_service.py) : chaque séance validée crédite `+100 pts` et `+1 sessions_done` sur les défis actifs correspondants.
+- **Mobile (`ton-pote-muscle-mobile`)** :
+  - Page réelle dédiée [LeagueUpgradeScreen.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/screens/LeagueUpgradeScreen.tsx) (`/league-upgrade`) + éclats d'explosion [LeagueExplosionShards.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/components/LeagueExplosionShards.tsx), séparée de la page de simulation [LeaguePromotionScreen.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/screens/LeaguePromotionScreen.tsx) (qui inclut maintenant aussi le preset **Descente**).
+  - [leagueProgress.ts](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/data/leagueProgress.ts) & [ChallengeRankingScreen.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/screens/ChallengeRankingScreen.tsx) : déclenchement automatique 1 seule fois par changement (Bienvenue Bronze, Montée 3D, ou Descente avec tremblement + explosion de l'ancien badge).
+
+---
+
 ## Connexion UI Accueil & Classement (Terminée)
 - [ProgramSection.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/components/ProgramSection.tsx) : charge les programmes depuis `GET /programs` avec fallback local instantané.
 - [ChallengesSection.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/components/ChallengesSection.tsx) : charge les défis et salons privés depuis `GET /challenges` avec fallback local.

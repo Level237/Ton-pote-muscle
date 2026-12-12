@@ -27,7 +27,17 @@ from app.services import push_service
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 LEAGUE_MAX = 30
-TIER_NAMES = ("Obsidienne", "Or", "Bronze", "Argent")
+MIN_PUBLIC_RANKING_MEMBERS = 6
+TIER_NAMES = ("Obsidienne", "Or", "Argent", "Bronze")
+TIER_ORDER_ASC = ("bronze", "argent", "or", "obsidienne")
+TIER_ORDER_DESC = ("obsidienne", "or", "argent", "bronze")
+TIER_META = {
+    "obsidienne": (1, "Obsidienne D1"),
+    "or": (2, "Or D2"),
+    "argent": (3, "Argent D3"),
+    "bronze": (4, "Bronze D4"),
+    "unique": (1, "Ligue Unique"),
+}
 
 
 def _division_label(division: int, total_divisions: int, is_private: bool) -> str:
@@ -235,7 +245,14 @@ async def join_challenge(
         )
     )
     if existing.scalar_one_or_none() is None:
-        session.add(ChallengeMembership(challenge_id=challenge.id, user_id=user.id))
+        initial_tier = "unique" if challenge.is_private else "bronze"
+        session.add(
+            ChallengeMembership(
+                challenge_id=challenge.id,
+                user_id=user.id,
+                league_tier=initial_tier,
+            )
+        )
         await session.flush()
         await push_service.notify_salon_joined(session, challenge, user)
 
@@ -300,7 +317,13 @@ async def create_private_challenge(
     session.add(challenge)
     await session.flush()
 
-    session.add(ChallengeMembership(challenge_id=challenge.id, user_id=user.id))
+    session.add(
+        ChallengeMembership(
+            challenge_id=challenge.id,
+            user_id=user.id,
+            league_tier="unique",
+        )
+    )
     await session.flush()
     await session.refresh(challenge)
 
@@ -341,7 +364,14 @@ async def join_private_by_code(
         )
     )
     if existing.scalar_one_or_none() is None:
-        session.add(ChallengeMembership(challenge_id=challenge.id, user_id=user.id))
+        initial_tier = "unique" if challenge.is_private else "bronze"
+        session.add(
+            ChallengeMembership(
+                challenge_id=challenge.id,
+                user_id=user.id,
+                league_tier=initial_tier,
+            )
+        )
         await session.flush()
         await push_service.notify_salon_joined(session, challenge, user)
 
@@ -370,6 +400,87 @@ async def delete_private_challenge(
     await session.delete(challenge)
 
 
+async def _evaluate_completed_weeks(
+    session: AsyncSession,
+    challenge: Challenge,
+) -> None:
+    if challenge.is_private:
+        return
+
+    today = date.today()
+    if today <= challenge.starts_on:
+        return
+
+    current_week = max(1, ((today - challenge.starts_on).days // 7) + 1)
+    target_week = min(challenge.period_weeks, current_week - 1)
+    if target_week <= challenge.last_evaluated_week:
+        return
+
+    res = await session.execute(
+        select(ChallengeMembership)
+        .where(ChallengeMembership.challenge_id == challenge.id)
+        .order_by(
+            desc(ChallengeMembership.sessions_done > 0),
+            desc(ChallengeMembership.points),
+            desc(ChallengeMembership.sessions_done),
+            asc(ChallengeMembership.joined_at),
+        )
+    )
+    memberships = res.scalars().all()
+    if len(memberships) < MIN_PUBLIC_RANKING_MEMBERS:
+        return
+
+    for _ in range(challenge.last_evaluated_week + 1, target_week + 1):
+        by_tier: dict[str, list[ChallengeMembership]] = {t: [] for t in TIER_ORDER_ASC}
+        for m in memberships:
+            key = m.league_tier if m.league_tier in by_tier else "bronze"
+            by_tier[key].append(m)
+
+        pending_changes: list[tuple[ChallengeMembership, str]] = []
+
+        for idx, current_key in enumerate(TIER_ORDER_ASC):
+            group = by_tier[current_key]
+            if not group:
+                continue
+
+            promoted_ids: set[UUID] = set()
+
+            # Promotion vers la ligue supérieure (Top 5 actif)
+            if idx < len(TIER_ORDER_ASC) - 1:
+                next_key = TIER_ORDER_ASC[idx + 1]
+                active_members = [m for m in group if m.sessions_done > 0]
+                if active_members:
+                    promote_k = min(5, max(1, len(group) // 3))
+                    for member in active_members[:promote_k]:
+                        pending_changes.append((member, next_key))
+                        promoted_ids.add(member.id)
+
+            # Descente vers la ligue inférieure (inactifs ou bas du classement)
+            if idx > 0:
+                prev_key = TIER_ORDER_ASC[idx - 1]
+                eligible_for_drop = [m for m in group if m.id not in promoted_ids]
+                dropped_ids: set[UUID] = set()
+
+                for member in eligible_for_drop:
+                    if member.sessions_done == 0:
+                        pending_changes.append((member, prev_key))
+                        dropped_ids.add(member.id)
+
+                if len(group) >= 4:
+                    relegate_k = min(5, max(1, len(group) // 5))
+                    tail = eligible_for_drop[-relegate_k:]
+                    for member in tail:
+                        if member.id not in dropped_ids:
+                            pending_changes.append((member, prev_key))
+                            dropped_ids.add(member.id)
+
+        for member, target_tier in pending_changes:
+            member.league_tier = target_tier
+
+    challenge.last_evaluated_week = target_week
+    await session.flush()
+
+
 async def get_challenge_board(
     session: AsyncSession,
     user: User,
@@ -378,6 +489,8 @@ async def get_challenge_board(
     challenge = await _find_challenge(session, identifier)
     if challenge is None:
         raise HTTPException(status_code=404, detail="Défi introuvable.")
+
+    await _evaluate_completed_weeks(session, challenge)
 
     stmt = (
         select(ChallengeMembership, User)
@@ -393,15 +506,14 @@ async def get_challenge_board(
     res = await session.execute(stmt)
     rows = res.all()
 
-    sizes = _split_division_sizes(len(rows), challenge.is_private)
-    total_divisions = len(sizes)
     divisions: list[BoardDivisionRead] = []
     flat_members: list[BoardMemberRead] = []
+    my_league_tier: Optional[str] = None
+    my_rank: Optional[int] = None
+    my_points = 0
+    my_division_size = 0
 
-    cursor = 0
-    for div_idx, size in enumerate(sizes, start=1):
-        chunk = rows[cursor : cursor + size]
-        cursor += size
+    if challenge.is_private:
         div_members = [
             BoardMemberRead(
                 user_id=member_user.id,
@@ -413,21 +525,80 @@ async def get_challenge_board(
                 inactive=membership.sessions_done == 0,
                 is_current_user=member_user.id == user.id,
             )
-            for local_rank, (membership, member_user) in enumerate(chunk, start=1)
+            for local_rank, (membership, member_user) in enumerate(rows, start=1)
         ]
         flat_members.extend(div_members)
-        divisions.append(
-            BoardDivisionRead(
-                division=div_idx,
-                label=_division_label(div_idx, total_divisions, challenge.is_private),
-                members=div_members,
+        if div_members:
+            divisions.append(
+                BoardDivisionRead(
+                    division=1,
+                    tier_key="unique",
+                    label="Ligue Unique",
+                    members=div_members,
+                )
             )
-        )
+            for m in div_members:
+                if m.is_current_user:
+                    my_league_tier = "unique"
+                    my_rank = m.rank
+                    my_points = m.points
+                    my_division_size = len(div_members)
+                    break
+    else:
+        grouped: dict[str, list[tuple[ChallengeMembership, User]]] = {
+            t: [] for t in TIER_ORDER_DESC
+        }
+        for membership, member_user in rows:
+            tier_key = (
+                membership.league_tier
+                if membership.league_tier in grouped
+                else "bronze"
+            )
+            grouped[tier_key].append((membership, member_user))
+
+        for tier_key in TIER_ORDER_DESC:
+            chunk = grouped[tier_key]
+            if not chunk:
+                continue
+            div_num, div_label = TIER_META[tier_key]
+            div_members = [
+                BoardMemberRead(
+                    user_id=member_user.id,
+                    display_name=member_user.display_name or member_user.email.split("@")[0],
+                    avatar_url=member_user.avatar_url,
+                    points=membership.points,
+                    sessions_done=membership.sessions_done,
+                    rank=local_rank,
+                    inactive=membership.sessions_done == 0,
+                    is_current_user=member_user.id == user.id,
+                )
+                for local_rank, (membership, member_user) in enumerate(chunk, start=1)
+            ]
+            flat_members.extend(div_members)
+            divisions.append(
+                BoardDivisionRead(
+                    division=div_num,
+                    tier_key=tier_key,
+                    label=div_label,
+                    members=div_members,
+                )
+            )
+            for m in div_members:
+                if m.is_current_user:
+                    my_league_tier = tier_key
+                    my_rank = m.rank
+                    my_points = m.points
+                    my_division_size = len(div_members)
+                    break
 
     return ChallengeBoardRead(
         challenge_id=challenge.id,
         is_private=challenge.is_private,
-        division_label=divisions[0].label if divisions else ("Ligue Unique" if challenge.is_private else "Obsidienne D1"),
+        division_label=divisions[0].label if divisions else ("Ligue Unique" if challenge.is_private else "Bronze D4"),
+        my_league_tier=my_league_tier,
+        my_rank=my_rank,
+        my_points=my_points,
+        my_division_size=my_division_size,
         divisions=divisions,
         members=flat_members,
     )

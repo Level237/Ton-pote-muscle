@@ -18,6 +18,8 @@ export default function WorkoutLayout() {
             <Stack.Screen name="session-detail" />
             <Stack.Screen name="exercise-player" />
             <Stack.Screen name="session-complete" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="league-promotion" options={{ animation: 'fade_from_bottom' }} />
+            <Stack.Screen name="league-upgrade" options={{ animation: 'fade_from_bottom' }} />
             <Stack.Screen name="history" />
             <Stack.Screen name="search" options={{ animation: 'fade' }} />
         </Stack>

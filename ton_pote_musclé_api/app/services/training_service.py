@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import desc
@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlmodel import select
 
+from app.models.challenge import Challenge, ChallengeMembership
 from app.models.enrollment import ProgramEnrollment
 from app.models.program import Program
 from app.models.user import User
@@ -163,6 +164,20 @@ async def complete_workout(
             enrollment.completed_sessions += 1
             enrollment.updated_at = datetime.utcnow()
         session.add(enrollment)
+
+        membership_res = await session.execute(
+            select(ChallengeMembership)
+            .join(Challenge, Challenge.id == ChallengeMembership.challenge_id)
+            .where(
+                ChallengeMembership.user_id == user.id,
+                Challenge.program_id == data.program_id,
+                Challenge.ends_on >= date.today(),
+            )
+        )
+        for membership in membership_res.scalars().all():
+            membership.sessions_done += 1
+            membership.points += 100
+            session.add(membership)
 
     await session.flush()
     await session.refresh(log)
