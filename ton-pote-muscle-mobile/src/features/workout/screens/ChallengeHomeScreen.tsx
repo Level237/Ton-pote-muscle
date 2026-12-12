@@ -344,18 +344,32 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
 
             <Pressable
                 onPress={() => {
+                    if (!canStartSession) {
+                        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                        return;
+                    }
                     void Haptics.selectionAsync();
                     router.push('/(workout)/challenge-map');
                 }}
-                style={({ pressed }) => [styles.mapBar, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                    styles.mapBar,
+                    !canStartSession && styles.mapBarLocked,
+                    pressed && canStartSession && styles.pressed,
+                ]}
             >
                 <View style={styles.mapBarCopy}>
                     <Text style={styles.mapBarTitle}>Parcours</Text>
                     <Text style={styles.mapBarSub}>
-                        Semaine {week} / {weeks}
+                        {canStartSession
+                            ? `Semaine ${week} / ${weeks}`
+                            : 'En attente d’un autre participant'}
                     </Text>
                 </View>
-                <MaterialCommunityIcons name="chevron-up" size={20} color="#A1A1AA" />
+                <MaterialCommunityIcons
+                    name={canStartSession ? 'chevron-up' : 'lock-outline'}
+                    size={20}
+                    color={canStartSession ? '#A1A1AA' : '#71717A'}
+                />
             </Pressable>
         </View>
     );
@@ -448,7 +462,7 @@ const styles = StyleSheet.create({
     },
     lockedTitle: {
         color: '#E4E4E7',
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: '700',
     },
     lockedSub: {
@@ -674,6 +688,9 @@ const styles = StyleSheet.create({
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: 'rgba(255,255,255,0.09)',
     },
+    mapBarLocked: {
+        opacity: 0.9,
+    },
     mapBarCopy: {
         gap: 2,
     },
@@ -683,7 +700,7 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     mapBarSub: {
-        color: '#71717A',
+        color: '#0000',
         fontSize: 12,
         fontWeight: '500',
         fontVariant: ['tabular-nums'],

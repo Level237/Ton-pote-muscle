@@ -1,5 +1,9 @@
 import { COLORS } from '@/constants/colors';
 import {
+    fetchChallengeJourney,
+    type ApiChallengeJourney,
+} from '@/features/workout/challengesApi';
+import {
     buildChallengeJourney,
     type JourneyNode,
     type JourneyWeek,
@@ -372,7 +376,55 @@ export default function ChallengeMapScreen({ season }: ChallengeMapScreenProps) 
 
     const mapOpacity = useSharedValue(0);
 
-    const journey = useMemo(() => buildChallengeJourney(season), [season]);
+    const [remoteJourney, setRemoteJourney] = useState<ApiChallengeJourney | null>(null);
+
+    useEffect(() => {
+        let active = true;
+        setRemoteJourney(null);
+        void fetchChallengeJourney(season.id)
+            .then((res) => {
+                if (active && res.days && res.days.length > 0) {
+                    setRemoteJourney(res);
+                }
+            })
+            .catch(() => undefined);
+        return () => {
+            active = false;
+        };
+    }, [season.id]);
+
+    const journey = useMemo(() => {
+        const base = buildChallengeJourney(season);
+        if (!remoteJourney) {
+            return base;
+        }
+        const statusByDay = new Map(remoteJourney.days.map((d) => [d.day_number, d.status]));
+        const weeks = base.weeks.map((week) => ({
+            ...week,
+            nodes: week.nodes.map((node) => {
+                const remoteStatus = statusByDay.get(node.day);
+                if (!remoteStatus) {
+                    return node;
+                }
+                if (remoteStatus === 'done') {
+                    return { ...node, state: 'done' as const };
+                }
+                if (remoteStatus === 'today') {
+                    return { ...node, state: 'today' as const };
+                }
+                if (remoteStatus === 'missed') {
+                    return { ...node, state: 'missed' as const };
+                }
+                return node;
+            }),
+        }));
+        return {
+            ...base,
+            weeks,
+            doneCount: remoteJourney.done_count,
+            totalSessions: remoteJourney.total_sessions || base.totalSessions,
+        };
+    }, [remoteJourney, season]);
     const amplitude = Math.min(72, Math.max(50, screenWidth * 0.18));
 
     const { weekItems, currentWeekArrayIndex } = useMemo(() => {

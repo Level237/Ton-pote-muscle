@@ -29,23 +29,38 @@ export function useChallengeBoard(season: ChallengeSeason) {
         setRemoteBoard(null);
         void fetchChallengeBoard(season.id)
             .then((res) => {
-                if (!active || !res.members || res.members.length === 0) {
+                if (!active) {
                     return;
                 }
-                const mappedMembers: LeagueMember[] = res.members.map((m) => ({
+                const mapMember = (m: (typeof res.members)[number]): LeagueMember => ({
                     id: m.is_current_user ? CURRENT_USER_ID : m.user_id,
                     displayName: m.display_name,
                     isCurrentUser: m.is_current_user,
                     seasonPoints: m.points,
                     weekPoints: m.points,
                     weekLives: m.sessions_done,
-                    inactive: m.sessions_done === 0,
-                }));
+                    inactive: m.inactive ?? m.sessions_done === 0,
+                });
+
+                if (res.divisions && res.divisions.length > 0) {
+                    setRemoteBoard(
+                        res.divisions.map((div) => ({
+                            division: div.division,
+                            label: div.label,
+                            members: div.members.map(mapMember),
+                        })),
+                    );
+                    return;
+                }
+
+                if (!res.members || res.members.length === 0) {
+                    return;
+                }
                 setRemoteBoard([
                     {
                         division: 1,
                         label: res.division_label,
-                        members: mappedMembers,
+                        members: res.members.map(mapMember),
                     },
                 ]);
             })

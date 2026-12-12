@@ -1,25 +1,51 @@
+import math
 import secrets
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Optional
 from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy import asc, delete, desc, func
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 from sqlmodel import select
 
 from app.models.challenge import Challenge, ChallengeMembership
 from app.models.program import Program
 from app.models.user import User
+from app.models.workoutlog import WorkoutLog
 from app.schemas.challenges import (
+    BoardDivisionRead,
     BoardMemberRead,
     ChallengeBoardRead,
+    ChallengeJourneyRead,
     ChallengeRead,
+    JourneyDayRead,
     PrivateChallengeCreateRequest,
 )
 from app.services import push_service
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+LEAGUE_MAX = 30
+TIER_NAMES = ("Obsidienne", "Or", "Bronze", "Argent")
+
+
+def _division_label(division: int, total_divisions: int, is_private: bool) -> str:
+    if is_private or total_divisions <= 1:
+        return "Ligue Unique" if is_private else f"{TIER_NAMES[0]} D1"
+    tier = TIER_NAMES[min(division - 1, len(TIER_NAMES) - 1)]
+    return f"{tier} D{division}"
+
+
+def _split_division_sizes(member_count: int, is_private: bool) -> list[int]:
+    if member_count <= 0:
+        return []
+    if is_private or member_count <= LEAGUE_MAX:
+        return [member_count]
+    count = math.ceil(member_count / LEAGUE_MAX)
+    base = member_count // count
+    remainder = member_count % count
+    return [base + (1 if idx < remainder else 0) for idx in range(count)]
 
 
 def _normalize_code(raw: str) -> str:
@@ -242,6 +268,7 @@ async def get_challenge_board(
         .join(User, User.id == ChallengeMembership.user_id)
         .where(ChallengeMembership.challenge_id == challenge.id)
         .order_by(
+            desc(ChallengeMembership.sessions_done > 0),
             desc(ChallengeMembership.points),
             desc(ChallengeMembership.sessions_done),
             asc(ChallengeMembership.joined_at),
@@ -250,21 +277,115 @@ async def get_challenge_board(
     res = await session.execute(stmt)
     rows = res.all()
 
-    members = [
-        BoardMemberRead(
-            user_id=member_user.id,
-            display_name=member_user.display_name or member_user.email.split("@")[0],
-            points=membership.points,
-            sessions_done=membership.sessions_done,
-            rank=index + 1,
-            is_current_user=member_user.id == user.id,
+    sizes = _split_division_sizes(len(rows), challenge.is_private)
+    total_divisions = len(sizes)
+    divisions: list[BoardDivisionRead] = []
+    flat_members: list[BoardMemberRead] = []
+
+    cursor = 0
+    for div_idx, size in enumerate(sizes, start=1):
+        chunk = rows[cursor : cursor + size]
+        cursor += size
+        div_members = [
+            BoardMemberRead(
+                user_id=member_user.id,
+                display_name=member_user.display_name or member_user.email.split("@")[0],
+                points=membership.points,
+                sessions_done=membership.sessions_done,
+                rank=local_rank,
+                inactive=membership.sessions_done == 0,
+                is_current_user=member_user.id == user.id,
+            )
+            for local_rank, (membership, member_user) in enumerate(chunk, start=1)
+        ]
+        flat_members.extend(div_members)
+        divisions.append(
+            BoardDivisionRead(
+                division=div_idx,
+                label=_division_label(div_idx, total_divisions, challenge.is_private),
+                members=div_members,
+            )
         )
-        for index, (membership, member_user) in enumerate(rows)
-    ]
 
     return ChallengeBoardRead(
         challenge_id=challenge.id,
         is_private=challenge.is_private,
-        division_label="Ligue Unique" if challenge.is_private else "Obsidienne",
-        members=members,
+        division_label=divisions[0].label if divisions else ("Ligue Unique" if challenge.is_private else "Obsidienne D1"),
+        divisions=divisions,
+        members=flat_members,
+    )
+
+
+async def get_challenge_journey(
+    session: AsyncSession,
+    user: User,
+    identifier: str,
+) -> ChallengeJourneyRead:
+    challenge = await _find_challenge(session, identifier)
+    if challenge is None:
+        raise HTTPException(status_code=404, detail="Défi introuvable.")
+
+    prog_stmt = select(Program).options(selectinload(Program.slots))
+    try:
+        prog_uid = UUID(challenge.program_id)
+        prog_stmt = prog_stmt.where(Program.id == prog_uid)
+    except ValueError:
+        prog_stmt = prog_stmt.where(Program.slug == challenge.program_id)
+
+    prog_res = await session.execute(prog_stmt)
+    program = prog_res.scalar_one_or_none()
+    slots = sorted(program.slots, key=lambda s: s.day_number) if program else []
+
+    logs_res = await session.execute(
+        select(WorkoutLog).where(
+            WorkoutLog.user_id == user.id,
+            WorkoutLog.program_slug == challenge.program_id,
+        )
+    )
+    logs = logs_res.scalars().all()
+    done_days = {log.day_number for log in logs if log.day_number is not None}
+    done_dates = {log.completed_at.date() for log in logs}
+
+    today = date.today()
+    days: list[JourneyDayRead] = []
+    done_count = 0
+    total_sessions = 0
+    current_day = 1
+
+    for slot in slots:
+        slot_date = challenge.starts_on + timedelta(days=slot.day_number - 1)
+        if slot_date <= today:
+            current_day = slot.day_number
+
+        if slot.kind == "rest":
+            day_status = "rest"
+        else:
+            total_sessions += 1
+            is_done = slot.day_number in done_days or slot_date in done_dates
+            if is_done:
+                day_status = "done"
+                done_count += 1
+            elif slot_date == today:
+                day_status = "today"
+            elif slot_date < today:
+                day_status = "missed"
+            else:
+                day_status = "upcoming"
+
+        days.append(
+            JourneyDayRead(
+                day_number=slot.day_number,
+                date=slot_date,
+                kind=slot.kind,
+                workout_id=str(slot.workout_id) if slot.workout_id else None,
+                status=day_status,
+            )
+        )
+
+    return ChallengeJourneyRead(
+        challenge_id=challenge.id,
+        done_count=done_count,
+        total_sessions=total_sessions,
+        current_day=current_day,
+        days=days,
     )

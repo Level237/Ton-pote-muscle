@@ -8,6 +8,7 @@ from app.db.session import get_session
 from app.models.user import User
 from app.schemas.challenges import (
     ChallengeBoardRead,
+    ChallengeJourneyRead,
     ChallengeRead,
     JoinByCodeRequest,
     PrivateChallengeCreateRequest,
@@ -89,3 +90,12 @@ async def read_challenge_board(
     session: AsyncSession = Depends(get_session),
 ):
     return await challenge_service.get_challenge_board(session, current_user, identifier)
+
+
+@challenges_router.get("/challenges/{identifier}/journey", response_model=ChallengeJourneyRead)
+async def read_challenge_journey(
+    identifier: str,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    return await challenge_service.get_challenge_journey(session, current_user, identifier)

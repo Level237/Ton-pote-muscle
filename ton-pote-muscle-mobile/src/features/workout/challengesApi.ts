@@ -22,13 +22,21 @@ export type ApiBoardMember = {
     points: number;
     sessions_done: number;
     rank: number;
+    inactive?: boolean;
     is_current_user: boolean;
+};
+
+export type ApiBoardDivision = {
+    division: number;
+    label: string;
+    members: ApiBoardMember[];
 };
 
 export type ApiChallengeBoard = {
     challenge_id: string;
     is_private: boolean;
     division_label: string;
+    divisions?: ApiBoardDivision[];
     members: ApiBoardMember[];
 };
 
@@ -68,4 +76,24 @@ export function deletePrivateChallengeRemote(challengeId: string) {
 
 export function fetchChallengeBoard(identifier: string) {
     return api.get<ApiChallengeBoard>(`/challenges/${encodeURIComponent(identifier)}/board`);
+}
+
+export type ApiJourneyDay = {
+    day_number: number;
+    date: string;
+    kind: string;
+    workout_id: string | null;
+    status: 'done' | 'today' | 'missed' | 'upcoming' | 'rest';
+};
+
+export type ApiChallengeJourney = {
+    challenge_id: string;
+    done_count: number;
+    total_sessions: number;
+    current_day: number;
+    days: ApiJourneyDay[];
+};
+
+export function fetchChallengeJourney(identifier: string) {
+    return api.get<ApiChallengeJourney>(`/challenges/${encodeURIComponent(identifier)}/journey`);
 }

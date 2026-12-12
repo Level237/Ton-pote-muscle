@@ -39,11 +39,35 @@ class BoardMemberRead(BaseModel):
     points: int
     sessions_done: int
     rank: int
+    inactive: bool = False
     is_current_user: bool
+
+
+class BoardDivisionRead(BaseModel):
+    division: int
+    label: str
+    members: list[BoardMemberRead] = []
 
 
 class ChallengeBoardRead(BaseModel):
     challenge_id: UUID
     is_private: bool
     division_label: str
+    divisions: list[BoardDivisionRead] = []
     members: list[BoardMemberRead] = []
+
+
+class JourneyDayRead(BaseModel):
+    day_number: int
+    date: date
+    kind: str
+    workout_id: Optional[str] = None
+    status: str
+
+
+class ChallengeJourneyRead(BaseModel):
+    challenge_id: UUID
+    done_count: int
+    total_sessions: int
+    current_day: int
+    days: list[JourneyDayRead] = []
