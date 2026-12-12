@@ -1,5 +1,10 @@
 import { COLORS } from '@/constants/colors';
 import {
+    CHARACTER_AVATARS,
+    encodeCharacterAvatar,
+    parseCharacterAvatar,
+} from '@/features/account/avatars';
+import {
     updateAccountPreferences,
     useAccountPreferences,
     type WeightUnit,
@@ -68,6 +73,7 @@ export default function AccountScreen() {
     const [session, setSession] = useState<LocalSession | null>(null);
     const [editVisible, setEditVisible] = useState(false);
     const [draftName, setDraftName] = useState('');
+    const [draftAvatarUrl, setDraftAvatarUrl] = useState('');
 
     useEffect(() => {
         let active = true;
@@ -90,6 +96,10 @@ export default function AccountScreen() {
     }, [preferences.displayName, session?.email]);
 
     const initials = useMemo(() => getInitials(displayName), [displayName]);
+    const characterAvatar = useMemo(
+        () => parseCharacterAvatar(preferences.avatarUrl),
+        [preferences.avatarUrl],
+    );
     const appVersion = Constants.expoConfig?.version ?? '1.0.0';
     const providerLabel = session?.provider === 'google' ? 'Google' : 'Email';
 
@@ -102,6 +112,7 @@ export default function AccountScreen() {
     const openEditModal = () => {
         triggerSelectionHaptic();
         setDraftName(displayName);
+        setDraftAvatarUrl(preferences.avatarUrl);
         setEditVisible(true);
     };
 
@@ -110,9 +121,15 @@ export default function AccountScreen() {
         if (preferences.haptics) {
             void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         }
-        updateAccountPreferences({ displayName: trimmed });
+        updateAccountPreferences({
+            displayName: trimmed,
+            avatarUrl: draftAvatarUrl,
+        });
         setEditVisible(false);
-        void updateMe({ display_name: trimmed || null }).catch(() => undefined);
+        void updateMe({
+            display_name: trimmed || null,
+            avatar_url: draftAvatarUrl || null,
+        }).catch(() => undefined);
     };
 
     const togglePreference = (
@@ -236,9 +253,21 @@ export default function AccountScreen() {
                     { paddingBottom: Math.max(insets.bottom, 20) + 112 },
                 ]}
             >
-                <View style={styles.profileRow}>
-                    <View style={styles.avatar}>
-                        <Text style={styles.avatarText}>{initials}</Text>
+                <Pressable
+                    onPress={openEditModal}
+                    style={({ pressed }) => [styles.profileRow, pressed && styles.pressed]}
+                >
+                    <View
+                        style={[
+                            styles.avatar,
+                            characterAvatar && { backgroundColor: characterAvatar.bg },
+                        ]}
+                    >
+                        {characterAvatar ? (
+                            <Text style={styles.avatarEmoji}>{characterAvatar.emoji}</Text>
+                        ) : (
+                            <Text style={styles.avatarText}>{initials}</Text>
+                        )}
                     </View>
                     <View style={styles.profileCopy}>
                         <Text style={styles.profileName} numberOfLines={1}>
@@ -248,7 +277,7 @@ export default function AccountScreen() {
                             {session?.email ?? `Compte ${providerLabel.toLowerCase()}`}
                         </Text>
                     </View>
-                </View>
+                </Pressable>
 
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Entraînement</Text>
@@ -428,6 +457,30 @@ export default function AccountScreen() {
                             Nom affiché sur ton espace d’entraînement.
                         </Text>
 
+                        <Text style={styles.inputLabel}>Personnage</Text>
+                        <View style={styles.avatarGrid}>
+                            {CHARACTER_AVATARS.map((item) => {
+                                const encoded = encodeCharacterAvatar(item);
+                                const selected = draftAvatarUrl === encoded;
+                                return (
+                                    <Pressable
+                                        key={item.label}
+                                        onPress={() => {
+                                            triggerSelectionHaptic();
+                                            setDraftAvatarUrl(encoded);
+                                        }}
+                                        style={[
+                                            styles.avatarChoice,
+                                            { backgroundColor: item.bg },
+                                            selected && styles.avatarChoiceSelected,
+                                        ]}
+                                    >
+                                        <Text style={styles.avatarChoiceEmoji}>{item.emoji}</Text>
+                                    </Pressable>
+                                );
+                            })}
+                        </View>
+
                         <Text style={styles.inputLabel}>Prénom ou pseudo</Text>
                         <TextInput
                             value={draftName}
@@ -519,6 +572,30 @@ const styles = StyleSheet.create({
         fontSize: 18,
         fontWeight: '700',
         letterSpacing: 0.4,
+    },
+    avatarEmoji: {
+        fontSize: 26,
+    },
+    avatarGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 10,
+        marginBottom: 16,
+    },
+    avatarChoice: {
+        width: 46,
+        height: 46,
+        borderRadius: 23,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 2,
+        borderColor: 'transparent',
+    },
+    avatarChoiceSelected: {
+        borderColor: COLORS.primary,
+    },
+    avatarChoiceEmoji: {
+        fontSize: 22,
     },
     profileCopy: {
         flex: 1,

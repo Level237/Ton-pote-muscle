@@ -9,6 +9,7 @@ export type ApiUser = {
     id: string;
     email: string;
     display_name: string | null;
+    avatar_url: string | null;
     user_name: string | null;
     gender: string | null;
     weight: number | null;
@@ -33,6 +34,7 @@ type TokenResponse = {
 
 export type UserProfilePatch = {
     display_name?: string | null;
+    avatar_url?: string | null;
     gender?: string | null;
     weight?: number | null;
     height_cm?: number | null;
@@ -47,6 +49,7 @@ export type UserProfilePatch = {
 function syncPreferencesFromUser(user: ApiUser) {
     updateAccountPreferences({
         displayName: user.display_name ?? '',
+        avatarUrl: user.avatar_url ?? '',
         weightUnit: user.weight_unit === 'lb' ? 'lb' : 'kg',
         reminders: user.reminders_enabled,
     });

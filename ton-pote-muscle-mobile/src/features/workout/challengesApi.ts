@@ -23,6 +23,7 @@ export type ApiChallenge = {
 export type ApiBoardMember = {
     user_id: string;
     display_name: string;
+    avatar_url?: string | null;
     points: number;
     sessions_done: number;
     rank: number;

@@ -379,6 +379,7 @@ async def get_challenge_board(
             BoardMemberRead(
                 user_id=member_user.id,
                 display_name=member_user.display_name or member_user.email.split("@")[0],
+                avatar_url=member_user.avatar_url,
                 points=membership.points,
                 sessions_done=membership.sessions_done,
                 rank=local_rank,

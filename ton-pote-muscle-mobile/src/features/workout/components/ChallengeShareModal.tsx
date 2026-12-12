@@ -4,6 +4,7 @@ import type { ChallengeSeason } from '@/features/workout/data/challenges';
 import {
     buildPrivateInviteShareMessage,
     buildPrivateInviteUrl,
+    buildPrivateQrUrl,
 } from '@/features/workout/data/inviteLinks';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -33,16 +34,20 @@ export default function ChallengeShareModal({
     const insets = useSafeAreaInsets();
     const [mode, setMode] = useState<ShareMode>(initialMode);
     const inviteCode = season.inviteCode ?? '';
+    const qrUrl = useMemo(
+        () => (inviteCode ? buildPrivateQrUrl(inviteCode) : ''),
+        [inviteCode],
+    );
+    const inviteUrl = useMemo(
+        () => (inviteCode ? buildPrivateInviteUrl(inviteCode) : ''),
+        [inviteCode],
+    );
 
     useEffect(() => {
         if (visible) {
             setMode(initialMode);
         }
     }, [visible, initialMode]);
-    const inviteUrl = useMemo(
-        () => (inviteCode ? buildPrivateInviteUrl(inviteCode) : ''),
-        [inviteCode],
-    );
 
     const handleNativeShare = () => {
         if (!inviteCode) {
@@ -131,7 +136,7 @@ export default function ChallengeShareModal({
                     {mode === 'qr' ? (
                         <View style={styles.qrSection}>
                             <View style={styles.qrPaper}>
-                                <QrCodeMatrix value={inviteUrl} size={188} frameless />
+                                <QrCodeMatrix value={qrUrl} size={188} frameless />
                                 <Text style={styles.qrPaperCode} selectable>
                                     {inviteCode}
                                 </Text>

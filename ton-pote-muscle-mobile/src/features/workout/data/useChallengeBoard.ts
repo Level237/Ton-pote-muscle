@@ -1,3 +1,7 @@
+import {
+    fallbackCharacterForId,
+    parseCharacterAvatar,
+} from '@/features/account/avatars';
 import { fetchChallengeBoard } from '@/features/workout/challengesApi';
 import { boardForChallenge, CURRENT_USER_ID } from '@/features/workout/data/challengeMembers';
 import type { ChallengeSeason } from '@/features/workout/data/challenges';
@@ -41,15 +45,21 @@ export function useChallengeBoard(season: ChallengeSeason) {
                 if (!active) {
                     return;
                 }
-                const mapMember = (m: (typeof res.members)[number]): LeagueMember => ({
-                    id: m.is_current_user ? CURRENT_USER_ID : m.user_id,
-                    displayName: m.display_name,
-                    isCurrentUser: m.is_current_user,
-                    seasonPoints: m.points,
-                    weekPoints: m.points,
-                    weekLives: m.sessions_done,
-                    inactive: m.inactive ?? m.sessions_done === 0,
-                });
+                const mapMember = (m: (typeof res.members)[number]): LeagueMember => {
+                    const parsedAvatar =
+                        parseCharacterAvatar(m.avatar_url) ?? fallbackCharacterForId(m.user_id);
+                    return {
+                        id: m.is_current_user ? CURRENT_USER_ID : m.user_id,
+                        displayName: m.display_name,
+                        avatarEmoji: parsedAvatar.emoji,
+                        avatarBg: parsedAvatar.bg,
+                        isCurrentUser: m.is_current_user,
+                        seasonPoints: m.points,
+                        weekPoints: m.points,
+                        weekLives: m.sessions_done,
+                        inactive: m.inactive ?? m.sessions_done === 0,
+                    };
+                };
 
                 if (res.divisions && res.divisions.length > 0) {
                     setRemoteBoard(

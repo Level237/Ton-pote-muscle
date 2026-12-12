@@ -2,7 +2,7 @@ import { COLORS } from '@/constants/colors';
 import QrCodeMatrix from '@/features/workout/components/QrCodeMatrix';
 import {
     buildPrivateInviteShareMessage,
-    buildPrivateInviteUrl,
+    buildPrivateQrUrl,
 } from '@/features/workout/data/inviteLinks';
 import {
     createPrivateChallengeAsync,
@@ -73,7 +73,7 @@ const CreatePrivateChallengeScreen = () => {
     const endDate = useMemo(() => addDays(startDate, program.days - 1), [startDate, program.days]);
 
     const inviteUrl = useMemo(
-        () => (created ? buildPrivateInviteUrl(created.inviteCode) : ''),
+        () => (created ? buildPrivateQrUrl(created.inviteCode) : ''),
         [created],
     );
 

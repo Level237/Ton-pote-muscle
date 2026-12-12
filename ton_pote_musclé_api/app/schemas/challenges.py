@@ -39,6 +39,7 @@ class JoinByCodeRequest(BaseModel):
 class BoardMemberRead(BaseModel):
     user_id: UUID
     display_name: str
+    avatar_url: Optional[str] = None
     points: int
     sessions_done: int
     rank: int

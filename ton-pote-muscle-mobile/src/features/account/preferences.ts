@@ -8,6 +8,7 @@ export type WeightUnit = 'kg' | 'lb';
 
 export type AccountPreferences = {
     displayName: string;
+    avatarUrl: string;
     soundEffects: boolean;
     voiceCoach: boolean;
     haptics: boolean;
@@ -17,6 +18,7 @@ export type AccountPreferences = {
 
 const DEFAULT_PREFERENCES: AccountPreferences = {
     displayName: '',
+    avatarUrl: '',
     soundEffects: true,
     voiceCoach: true,
     haptics: true,
@@ -39,6 +41,7 @@ function parsePreferences(raw: string | null): AccountPreferences {
         const parsed = JSON.parse(raw) as Partial<AccountPreferences>;
         return {
             displayName: typeof parsed.displayName === 'string' ? parsed.displayName : '',
+            avatarUrl: typeof parsed.avatarUrl === 'string' ? parsed.avatarUrl : '',
             soundEffects: typeof parsed.soundEffects === 'boolean' ? parsed.soundEffects : true,
             voiceCoach: typeof parsed.voiceCoach === 'boolean' ? parsed.voiceCoach : true,
             haptics: typeof parsed.haptics === 'boolean' ? parsed.haptics : true,

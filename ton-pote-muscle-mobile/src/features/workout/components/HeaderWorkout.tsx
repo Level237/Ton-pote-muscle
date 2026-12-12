@@ -1,3 +1,4 @@
+import { parseCharacterAvatar } from '@/features/account/avatars';
 import { useAccountPreferences } from '@/features/account/preferences';
 import { images } from '@/constants/images';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -26,6 +27,7 @@ function getInitials(name: string): string {
 const HeaderWorkout = () => {
     const preferences = useAccountPreferences();
     const initials = getInitials(preferences.displayName);
+    const character = parseCharacterAvatar(preferences.avatarUrl);
 
     return (
         <View style={styles.container}>
@@ -43,9 +45,17 @@ const HeaderWorkout = () => {
                     hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel="Ouvrir le compte"
-                    style={({ pressed }) => [styles.avatarBtn, pressed && styles.pressed]}
+                    style={({ pressed }) => [
+                        styles.avatarBtn,
+                        character && { backgroundColor: character.bg },
+                        pressed && styles.pressed,
+                    ]}
                 >
-                    <Text style={styles.avatarInitials}>{initials}</Text>
+                    {character ? (
+                        <Text style={styles.avatarEmoji}>{character.emoji}</Text>
+                    ) : (
+                        <Text style={styles.avatarInitials}>{initials}</Text>
+                    )}
                 </Pressable>
             </View>
 
@@ -113,6 +123,9 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '700',
         letterSpacing: 0.4,
+    },
+    avatarEmoji: {
+        fontSize: 17,
     },
     searchBar: {
         flexDirection: 'row',

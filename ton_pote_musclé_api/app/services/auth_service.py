@@ -25,6 +25,18 @@ from app.schemas.auth import (
 )
 
 
+DEFAULT_AVATARS = (
+    "avatar:🦁:#2B2E12",
+    "avatar:🐺:#1C2838",
+    "avatar:🦊:#2A223B",
+    "avatar:🦅:#1D2F2A",
+    "avatar:🐻:#33241B",
+    "avatar:🐯:#352614",
+    "avatar:🦍:#25252B",
+    "avatar:🦈:#162A36",
+)
+
+
 def _normalize_email(email: str) -> str:
     return email.strip().lower()
 
@@ -65,9 +77,11 @@ async def register_user(session: AsyncSession, data: RegisterRequest) -> tuple[U
         )
 
     display_name = data.display_name.strip() if data.display_name else None
+    default_avatar = secrets.choice(DEFAULT_AVATARS)
     user = User(
         email=email,
         display_name=display_name or None,
+        avatar_url=default_avatar,
         hashed_password=hash_password(data.password),
         auth_provider="email",
     )

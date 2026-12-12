@@ -1,7 +1,8 @@
+import { API_BASE_URL } from '@/lib/api';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-const DEFAULT_INVITE_BASE = 'tonpotemuscle://join';
+const DEFAULT_QR_SCHEME_BASE = 'tonpotemuscle://join';
 const PENDING_INVITE_KEY = 'tpm.pending.invite.code';
 
 let memoryPendingCode: string | null = null;
@@ -48,10 +49,14 @@ export async function consumePendingInviteCode(): Promise<string | null> {
     return code;
 }
 
+export function buildPrivateQrUrl(inviteCode: string): string {
+    const normalized = normalizeInviteCode(inviteCode) || inviteCode.trim().toUpperCase();
+    return `${DEFAULT_QR_SCHEME_BASE}/${encodeURIComponent(normalized)}`;
+}
+
 export function buildPrivateInviteUrl(inviteCode: string): string {
-    const base = (process.env.EXPO_PUBLIC_INVITE_BASE_URL || DEFAULT_INVITE_BASE)
-        .trim()
-        .replace(/\/+$/, '');
+    const configured = process.env.EXPO_PUBLIC_INVITE_BASE_URL?.trim();
+    const base = (configured || `${API_BASE_URL}/join`).replace(/\/+$/, '');
     const normalized = normalizeInviteCode(inviteCode) || inviteCode.trim().toUpperCase();
     return `${base}/${encodeURIComponent(normalized)}`;
 }
