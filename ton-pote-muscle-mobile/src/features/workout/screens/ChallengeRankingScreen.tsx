@@ -1,7 +1,7 @@
 import { COLORS } from '@/constants/colors';
 import LeagueEmblem from '@/features/workout/components/LeagueEmblem';
 import LeagueRankRow from '@/features/workout/components/LeagueRankRow';
-import { boardForChallenge, CURRENT_USER_ID } from '@/features/workout/data/challengeMembers';
+import { CURRENT_USER_ID } from '@/features/workout/data/challengeMembers';
 import {
     challengeWeekCount,
     challengeWeekIndex,
@@ -15,6 +15,11 @@ import {
     type LeagueDivision,
     type LeagueMember,
 } from '@/features/workout/data/leagues';
+import {
+    MIN_RANKING_MEMBERS,
+    shareChallengeSeason,
+    useChallengeBoard,
+} from '@/features/workout/data/useChallengeBoard';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
@@ -166,11 +171,12 @@ const RankingSkeleton = React.memo(function RankingSkeleton({
 
 export default function ChallengeRankingScreen({ season }: ChallengeRankingScreenProps) {
     const insets = useSafeAreaInsets();
-    const board = boardForChallenge(season.id);
+    const { board, totalMembers } = useChallengeBoard(season);
     const mine = findMemberLeague(board, CURRENT_USER_ID);
     const [selectedDivision, setSelectedDivision] = useState(mine?.league.division ?? 1);
     const [initialLoading, setInitialLoading] = useState(true);
     const [switching, setSwitching] = useState(false);
+    const rankingLocked = totalMembers < MIN_RANKING_MEMBERS;
 
     const contentOpacity = useSharedValue(0);
 
@@ -298,7 +304,41 @@ export default function ChallengeRankingScreen({ season }: ChallengeRankingScree
                 <Text style={styles.deadline}>Dim. 23h59</Text>
             </View>
 
-            {initialLoading ? (
+            {rankingLocked ? (
+                <View style={styles.lockedWrap}>
+                    <View style={styles.lockedIconBox}>
+                        <MaterialCommunityIcons name="lock-outline" size={26} color="#A1A1AA" />
+                    </View>
+                    <Text style={styles.lockedTitle}>Classement non disponible</Text>
+                    <Text style={styles.lockedSub}>
+                        Il faut plus de 5 participants pour ouvrir le classement de ce défi.
+                    </Text>
+
+                    <View style={styles.lockedProgressWrap}>
+                        <View style={styles.lockedProgressTrack}>
+                            <View
+                                style={[
+                                    styles.lockedProgressFill,
+                                    {
+                                        width: `${Math.min(100, Math.round((totalMembers / MIN_RANKING_MEMBERS) * 100))}%`,
+                                    },
+                                ]}
+                            />
+                        </View>
+                        <Text style={styles.lockedCount}>
+                            {totalMembers} / {MIN_RANKING_MEMBERS} participants
+                        </Text>
+                    </View>
+
+                    <Pressable
+                        onPress={() => shareChallengeSeason(season)}
+                        style={({ pressed }) => [styles.shareBtn, pressed && styles.pressed]}
+                    >
+                        <MaterialCommunityIcons name="share-variant-outline" size={18} color="#111111" />
+                        <Text style={styles.shareBtnLabel}>Partager le défi</Text>
+                    </Pressable>
+                </View>
+            ) : initialLoading ? (
                 <RankingSkeleton includeDivisions />
             ) : (
                 <>
@@ -472,6 +512,79 @@ const styles = StyleSheet.create({
         fontSize: 20,
         fontWeight: '800',
         letterSpacing: -0.4,
+    },
+    lockedWrap: {
+        flex: 1,
+        paddingHorizontal: 28,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingBottom: 60,
+    },
+    lockedIconBox: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        backgroundColor: '#161618',
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: 'rgba(255,255,255,0.08)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 16,
+    },
+    lockedTitle: {
+        color: '#FAFAFA',
+        fontSize: 19,
+        fontWeight: '700',
+        letterSpacing: -0.3,
+        textAlign: 'center',
+    },
+    lockedSub: {
+        marginTop: 8,
+        color: '#8E8E93',
+        fontSize: 14,
+        lineHeight: 20,
+        textAlign: 'center',
+    },
+    lockedProgressWrap: {
+        width: '100%',
+        maxWidth: 240,
+        marginTop: 20,
+        gap: 8,
+        alignItems: 'center',
+    },
+    lockedProgressTrack: {
+        width: '100%',
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: '#27272A',
+        overflow: 'hidden',
+    },
+    lockedProgressFill: {
+        height: '100%',
+        borderRadius: 2,
+        backgroundColor: COLORS.primary,
+    },
+    lockedCount: {
+        color: '#A1A1AA',
+        fontSize: 12,
+        fontWeight: '600',
+        fontVariant: ['tabular-nums'],
+    },
+    shareBtn: {
+        marginTop: 24,
+        minHeight: 50,
+        paddingHorizontal: 24,
+        borderRadius: 25,
+        backgroundColor: COLORS.primary,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+    },
+    shareBtnLabel: {
+        color: '#111111',
+        fontSize: 15,
+        fontWeight: '800',
     },
     headerSub: {
         marginTop: 2,

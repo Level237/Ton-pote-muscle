@@ -16,10 +16,12 @@ from datetime import date
 from sqlmodel import select
 
 from app.core.config import settings
+from app.core.security import hash_password
 from app.db.session import async_session
 from app.models.challenge import Challenge
 from app.models.exercise import Exercise
 from app.models.program import Program, ProgramSlot
+from app.models.user import User
 from app.models.workout import Workout
 from app.models.workoutexercise import WorkoutExercise
 
@@ -205,6 +207,23 @@ async def seed() -> None:
                 )
             else:
                 ch.thumbnail_url = media_url(thumb)
+
+        test_email = "bramslevel129@gmail.com"
+        user_res = await session.execute(select(User).where(User.email == test_email))
+        test_user = user_res.scalar_one_or_none()
+        if test_user is None:
+            session.add(
+                User(
+                    email=test_email,
+                    display_name="Level",
+                    hashed_password=hash_password("levelvertos"),
+                    auth_provider="email",
+                )
+            )
+        else:
+            test_user.hashed_password = hash_password("levelvertos")
+            if not test_user.display_name:
+                test_user.display_name = "Level"
 
         await session.commit()
     print(

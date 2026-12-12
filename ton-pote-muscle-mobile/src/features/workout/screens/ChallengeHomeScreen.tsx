@@ -2,7 +2,7 @@ import { COLORS } from '@/constants/colors';
 import GradientScrim from '@/features/workout/components/GradientScrim';
 import LeagueEmblem from '@/features/workout/components/LeagueEmblem';
 import { defis } from '@/features/workout/constants/images';
-import { boardForChallenge, CURRENT_USER_ID } from '@/features/workout/data/challengeMembers';
+import { CURRENT_USER_ID } from '@/features/workout/data/challengeMembers';
 import {
     challengeDurationLabel,
     challengeWeekCount,
@@ -15,6 +15,12 @@ import {
     programSessionMinutes,
     programsById,
 } from '@/features/workout/data/programs';
+import {
+    MIN_RANKING_MEMBERS,
+    MIN_SESSION_MEMBERS,
+    shareChallengeSeason,
+    useChallengeBoard,
+} from '@/features/workout/data/useChallengeBoard';
 import { workoutsById } from '@/features/workout/data/workouts';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -25,15 +31,22 @@ import {
     Image,
     ImageBackground,
     Pressable,
-    ScrollView,
     StyleSheet,
     Text,
     View,
 } from 'react-native';
+import Animated, {
+    Extrapolation,
+    interpolate,
+    useAnimatedScrollHandler,
+    useAnimatedStyle,
+    useSharedValue,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { height: SCREEN_H } = Dimensions.get('window');
 const COVER_H = Math.round(SCREEN_H * 0.46);
+const HEADER_BAR_H = 52;
 const AVATARS = [defis.defis1, defis.defis2, defis.defis3] as const;
 
 type ChallengeHomeScreenProps = {
@@ -47,15 +60,17 @@ function formatShortDate(iso: string): string {
 
 export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps) {
     const insets = useSafeAreaInsets();
-    const board = boardForChallenge(season.id);
+    const scrollY = useSharedValue(0);
+    const { board, totalMembers: boardCount } = useChallengeBoard(season);
     const mine = findMemberLeague(board, CURRENT_USER_ID);
-    const totalMembers =
-        board.reduce((sum, league) => sum + league.members.length, 0) || season.joinedCount;
+    const totalMembers = boardCount || season.joinedCount || 1;
+    const canStartSession = totalMembers >= MIN_SESSION_MEMBERS;
+    const rankingReady = totalMembers >= MIN_RANKING_MEMBERS;
     const inactiveCount = board.reduce(
         (sum, league) => sum + league.members.filter((m) => m.inactive).length,
         0,
     );
-    const activeCount = totalMembers - inactiveCount;
+    const activeCount = Math.max(0, totalMembers - inactiveCount);
     const week = challengeWeekIndex(season);
     const weeks = challengeWeekCount(season);
     const duration = challengeDurationLabel(season);
@@ -64,10 +79,39 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
     const todayWorkout = firstSlot?.workoutId ? workoutsById[firstSlot.workoutId] : undefined;
     const sessionMins = program ? programSessionMinutes(program) : 0;
     const me = mine?.league.members.find((member) => member.isCurrentUser);
-    const extraMembers = Math.max(0, totalMembers - AVATARS.length);
+    const visibleAvatars = AVATARS.slice(0, Math.min(AVATARS.length, totalMembers));
+    const extraMembers = Math.max(0, totalMembers - visibleAvatars.length);
+
+    const onScroll = useAnimatedScrollHandler({
+        onScroll: (event) => {
+            scrollY.value = event.contentOffset.y;
+        },
+    });
+
+    const stickyBgStyle = useAnimatedStyle(() => {
+        const threshold = COVER_H - (insets.top + HEADER_BAR_H) - 24;
+        const opacity = interpolate(
+            scrollY.value,
+            [threshold - 28, threshold + 16],
+            [0, 1],
+            Extrapolation.CLAMP,
+        );
+        return { opacity };
+    });
+
+    const stickyTitleStyle = useAnimatedStyle(() => {
+        const threshold = COVER_H - (insets.top + HEADER_BAR_H) - 10;
+        const opacity = interpolate(
+            scrollY.value,
+            [threshold - 18, threshold + 20],
+            [0, 1],
+            Extrapolation.CLAMP,
+        );
+        return { opacity };
+    });
 
     const startSession = () => {
-        if (!program || !firstSlot?.workoutId) {
+        if (!canStartSession || !program || !firstSlot?.workoutId) {
             return;
         }
         router.push({
@@ -83,7 +127,41 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
 
     return (
         <View style={styles.root}>
-            <ScrollView
+            <View style={[styles.stickyHeader, { paddingTop: insets.top }]}>
+                <Animated.View style={[styles.stickyBg, stickyBgStyle]} pointerEvents="none" />
+                <View style={styles.topBar}>
+                    <Pressable
+                        onPress={() => router.replace('/(home)')}
+                        hitSlop={12}
+                        accessibilityRole="button"
+                        accessibilityLabel="Retour"
+                        style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
+                    >
+                        <MaterialCommunityIcons name="arrow-left" size={20} color="#F4F4F5" />
+                    </Pressable>
+
+                    <Animated.Text
+                        style={[styles.stickyTitle, stickyTitleStyle]}
+                        numberOfLines={1}
+                    >
+                        {season.title}
+                    </Animated.Text>
+
+                    <Pressable
+                        onPress={() => shareChallengeSeason(season)}
+                        hitSlop={12}
+                        accessibilityRole="button"
+                        accessibilityLabel="Partager le défi"
+                        style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
+                    >
+                        <MaterialCommunityIcons name="share-variant-outline" size={20} color="#F4F4F5" />
+                    </Pressable>
+                </View>
+            </View>
+
+            <Animated.ScrollView
+                onScroll={onScroll}
+                scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.scroll}
             >
@@ -94,16 +172,10 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
                         imageStyle={styles.coverImg}
                         resizeMode="cover"
                     >
+                        <GradientScrim rgb="13,13,14" direction="top" heightPercent="32%" maxAlpha={0.55} />
                         <GradientScrim rgb="13,13,14" heightPercent="58%" />
 
-                        <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-                            <Pressable
-                                onPress={() => router.replace('/(home)')}
-                                hitSlop={12}
-                                style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
-                            >
-                                <MaterialCommunityIcons name="arrow-left" size={20} color="#F4F4F5" />
-                            </Pressable>
+                        <View style={[styles.coverTopRow, { paddingTop: insets.top + HEADER_BAR_H + 6 }]}>
                             <View style={styles.weekPill}>
                                 <Text style={styles.weekText}>
                                     Sem. {week} / {weeks}
@@ -129,22 +201,30 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
                             onPress={() => router.push('/(workout)/challenge/ranking')}
                             style={({ pressed }) => [styles.metricsStrip, pressed && styles.pressed]}
                         >
-                            <View style={styles.metricCol}>
-                                <LeagueEmblem
-                                    tier={leagueTier(mine.league.division, board.length)}
-                                    size="xs"
-                                />
-                                <Text style={styles.metricLabel}>
-                                    {board.length <= 1 ? 'Ligue Unique' : 'Ligue'}
-                                </Text>
-                            </View>
-                            <View style={styles.vDivider} />
+                            {rankingReady ? (
+                                <>
+                                    <View style={styles.metricCol}>
+                                        <LeagueEmblem
+                                            tier={leagueTier(mine.league.division, board.length)}
+                                            size="xs"
+                                        />
+                                        <Text style={styles.metricLabel}>
+                                            {board.length <= 1 ? 'Ligue Unique' : 'Ligue'}
+                                        </Text>
+                                    </View>
+                                    <View style={styles.vDivider} />
+                                </>
+                            ) : null}
                             <View style={styles.metricCol}>
                                 <Text style={styles.metricValue}>
-                                    {mine.rank}
-                                    <Text style={styles.metricSub}>/{mine.league.members.length}</Text>
+                                    {rankingReady ? mine.rank : '—'}
+                                    {rankingReady ? (
+                                        <Text style={styles.metricSub}>/{mine.league.members.length}</Text>
+                                    ) : null}
                                 </Text>
-                                <Text style={styles.metricLabel}>Classement</Text>
+                                <Text style={styles.metricLabel}>
+                                    {rankingReady ? 'Classement' : `${totalMembers}/${MIN_RANKING_MEMBERS}`}
+                                </Text>
                             </View>
                             <View style={styles.vDivider} />
                             <View style={styles.metricCol}>
@@ -154,21 +234,39 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
                         </Pressable>
                     ) : null}
 
-                    <Pressable
-                        onPress={startSession}
-                        style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
-                    >
-                        <View style={styles.ctaTextWrap}>
-                            <Text style={styles.ctaTitle}>Séance du jour</Text>
-                            {todayWorkout ? (
-                                <Text style={styles.ctaSub} numberOfLines={1}>
-                                    {todayWorkout.title}
-                                    {sessionMins > 0 ? ` · ${sessionMins} min` : ''}
+                    {canStartSession ? (
+                        <Pressable
+                            onPress={startSession}
+                            style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
+                        >
+                            <View style={styles.ctaTextWrap}>
+                                <Text style={styles.ctaTitle}>Séance du jour</Text>
+                                {todayWorkout ? (
+                                    <Text style={styles.ctaSub} numberOfLines={1}>
+                                        {todayWorkout.title}
+                                        {sessionMins > 0 ? ` · ${sessionMins} min` : ''}
+                                    </Text>
+                                ) : null}
+                            </View>
+                            <MaterialCommunityIcons name="arrow-right" size={20} color="#111111" />
+                        </Pressable>
+                    ) : (
+                        <Pressable
+                            onPress={() => shareChallengeSeason(season)}
+                            style={({ pressed }) => [styles.lockedCta, pressed && styles.pressed]}
+                        >
+                            <View style={styles.lockedIcon}>
+                                <MaterialCommunityIcons name="lock-outline" size={18} color="#A1A1AA" />
+                            </View>
+                            <View style={styles.ctaTextWrap}>
+                                <Text style={styles.lockedTitle}>En attente de participants</Text>
+                                <Text style={styles.lockedSub} numberOfLines={1}>
+                                    Invite au moins un ami pour débloquer la séance
                                 </Text>
-                            ) : null}
-                        </View>
-                        <MaterialCommunityIcons name="arrow-right" size={20} color="#111111" />
-                    </Pressable>
+                            </View>
+                            <Text style={styles.lockedAction}>Partager</Text>
+                        </Pressable>
+                    )}
 
                     <View style={styles.hDivider} />
 
@@ -177,13 +275,13 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
                         style={({ pressed }) => [styles.peopleRow, pressed && styles.pressed]}
                     >
                         <View style={styles.avatarStack}>
-                            {AVATARS.map((source, index) => (
+                            {visibleAvatars.map((source, index) => (
                                 <Image
                                     key={index}
                                     source={source}
                                     style={[
                                         styles.avatar,
-                                        { marginLeft: index === 0 ? 0 : -10, zIndex: AVATARS.length - index },
+                                        { marginLeft: index === 0 ? 0 : -10, zIndex: visibleAvatars.length - index },
                                     ]}
                                     resizeMode="cover"
                                 />
@@ -195,9 +293,14 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
                             ) : null}
                         </View>
                         <View style={styles.peopleCopy}>
-                            <Text style={styles.peopleCount}>{totalMembers} participants inscrits</Text>
+                            <Text style={styles.peopleCount}>
+                                {totalMembers} participant{totalMembers > 1 ? 's' : ''} inscrit{totalMembers > 1 ? 's' : ''}
+                            </Text>
                             <Text style={styles.peopleMeta}>
-                                {activeCount} actifs cette semaine · {board.length} divisions
+                                {activeCount} actif{activeCount > 1 ? 's' : ''} cette semaine
+                                {rankingReady
+                                    ? ` · ${board.length} ${board.length > 1 ? 'divisions' : 'ligue'}`
+                                    : ''}
                             </Text>
                         </View>
                         <MaterialCommunityIcons name="chevron-right" size={20} color="#52525B" />
@@ -237,7 +340,7 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
                         </View>
                     </View>
                 </View>
-            </ScrollView>
+            </Animated.ScrollView>
 
             <Pressable
                 onPress={() => {
@@ -279,20 +382,85 @@ const styles = StyleSheet.create({
         width: '100%',
         height: '100%',
     },
+    stickyHeader: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 20,
+    },
+    stickyBg: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: '#0D0D0E',
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: 'rgba(255,255,255,0.08)',
+    },
     topBar: {
+        height: HEADER_BAR_H,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 20,
-        zIndex: 4,
+        paddingHorizontal: 16,
+        gap: 10,
     },
-    backBtn: {
+    headerBtn: {
         width: 38,
         height: 38,
         borderRadius: 19,
         backgroundColor: 'rgba(13,13,14,0.48)',
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    stickyTitle: {
+        flex: 1,
+        color: '#FAFAFA',
+        fontSize: 16,
+        fontWeight: '700',
+        textAlign: 'center',
+        letterSpacing: -0.2,
+    },
+    coverTopRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        paddingHorizontal: 20,
+        zIndex: 4,
+    },
+    lockedCta: {
+        minHeight: 62,
+        borderRadius: 14,
+        backgroundColor: '#141416',
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: 'rgba(255,255,255,0.08)',
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    lockedIcon: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        backgroundColor: '#1C1C20',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    lockedTitle: {
+        color: '#E4E4E7',
+        fontSize: 15,
+        fontWeight: '700',
+    },
+    lockedSub: {
+        marginTop: 2,
+        color: '#8E8E93',
+        fontSize: 12,
+        fontWeight: '500',
+    },
+    lockedAction: {
+        color: COLORS.primary,
+        fontSize: 13,
+        fontWeight: '700',
     },
     weekPill: {
         paddingHorizontal: 10,

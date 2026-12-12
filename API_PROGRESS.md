@@ -5,8 +5,15 @@ Ce fichier trace chaque étape réalisée entre `ton_pote_musclé_api` (FastAPI)
 ---
 
 ## État global
-- **Étape en cours** : Étapes 0 à 5 terminées + **Base PostgreSQL connectée & migrée via Alembic** (`36f370ec87ce_initial_schema`) !
-- **Prochaine action recommandée** : Lancer `uvicorn main:app --host 0.0.0.0 --port 8000 --reload` dans `ton_pote_musclé_api` et tester les parcours bout en bout avec le Dev Build mobile.
+- **Étape en cours** : Étapes 0 à 5 terminées + **Base PostgreSQL migrée & seedée** + **Accueil (`ProgramSection`, `ChallengesSection`) et `ChallengeRankingScreen` connectés à l'API** !
+- **Prochaine action recommandée** : Synchroniser le tunnel d'onboarding `(goal)` vers `PATCH /me` (Point 1).
+
+---
+
+## Connexion UI Accueil & Classement (Terminée)
+- [ProgramSection.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/components/ProgramSection.tsx) : charge les programmes depuis `GET /programs` avec fallback local instantané.
+- [ChallengesSection.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/components/ChallengesSection.tsx) : charge les défis et salons privés depuis `GET /challenges` avec fallback local.
+- [ChallengeRankingScreen.tsx](file:///home/level/dev/web/fullstack/TonPoteMuscléProject/ton-pote-muscle-mobile/src/features/workout/screens/ChallengeRankingScreen.tsx) : charge le classement réel depuis `GET /challenges/{id}/board` (et retombe sur le classement local si hors ligne ou vide).
 
 ---
 

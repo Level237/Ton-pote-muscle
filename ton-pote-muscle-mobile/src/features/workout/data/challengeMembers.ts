@@ -123,8 +123,8 @@ export function boardForChallenge(seasonId: string) {
         return [
             {
                 division: 1,
-                label: 'D1',
-                members: privateFriendMembers,
+                label: 'Ligue Unique',
+                members: [currentUser],
             },
         ];
     }

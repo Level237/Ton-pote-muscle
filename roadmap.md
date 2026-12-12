@@ -43,7 +43,8 @@
 ### Mobile
 - [x] Créer `catalogApi.ts` (`fetchExercises`, `fetchWorkouts`, `fetchWorkoutDetail`, `fetchPrograms`, `fetchProgramDetail`, `searchCatalog`).
 - [x] Brancher `SearchScreen` sur `GET /search` (avec fallback local transparent si hors ligne).
-- [ ] Remplacer progressivement les tableaux statiques (`programs.ts`, `workouts.ts`, `exercises.ts`, `targetedWorkouts.ts`) une fois la base peuplée.
+- [x] Brancher `ProgramSection` et `ChallengesSection` sur `GET /programs` et `GET /challenges` (avec fallback local hors ligne).
+- [ ] Remplacer complètement les tableaux statiques (`programs.ts`, `workouts.ts`, `exercises.ts`, `targetedWorkouts.ts`) une fois les médias sur R2.
 
 ---
 
@@ -71,7 +72,7 @@
 - [x] `GET /challenges/{id}/board` — classement et ligues calculés côté serveur.
 
 ### Mobile
-- [x] Créer `challengesApi.ts` et brancher `privateChallenges.ts` et `challengeEnrollment.ts` sur l'API.
+- [x] Créer `challengesApi.ts` et brancher `privateChallenges.ts`, `challengeEnrollment.ts` et `ChallengeRankingScreen` (`GET /challenges/{id}/board`) sur l'API.
 - [ ] Supprimer la simulation locale de membres et de ligues (`challengeMembers.ts`, logique de simulation de `leagues.ts`) une fois l'API en prod.
 
 ---

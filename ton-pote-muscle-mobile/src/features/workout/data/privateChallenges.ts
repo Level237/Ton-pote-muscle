@@ -212,6 +212,7 @@ export function createPrivateChallenge(input: {
         periodWeeks: weeks,
         createdByMe: true,
     };
+    created.joinedCount = 1;
 
     privateList = [created, ...privateList];
     registerSeason(created);

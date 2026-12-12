@@ -1,12 +1,14 @@
+import { fetchPrograms } from '@/features/workout/catalogApi';
 import { programmes } from '@/features/workout/constants/images';
 import { useProgramRuns } from '@/features/workout/data/programEnrollment';
 import {
     programSessionMinutes,
+    programsById,
     programWorkoutCount,
     soloPrograms,
     type Program,
 } from '@/features/workout/data/programs';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import ProgramCard from './ProgramCard';
 import ProgramJoinModal from './ProgramJoinModal';
@@ -15,7 +17,37 @@ const FALLBACK = [programmes.program1, programmes.program2, programmes.program3]
 
 const ProgramSection = () => {
     const [selected, setSelected] = useState<Program | null>(null);
+    const [items, setItems] = useState<Program[]>(soloPrograms);
     const runs = useProgramRuns();
+
+    useEffect(() => {
+        let active = true;
+        void fetchPrograms()
+            .then((remote) => {
+                if (!active || !Array.isArray(remote) || remote.length === 0) {
+                    return;
+                }
+                const soloSlugs = new Set(soloPrograms.map((p) => p.id));
+                const mapped = remote
+                    .filter((item) => soloSlugs.has(item.slug))
+                    .map((item): Program => {
+                        const local = programsById[item.slug];
+                        return {
+                            ...local,
+                            title: item.title || local.title,
+                            description: item.description || local.description,
+                            completedCount: item.completed_count ?? local.completedCount,
+                        };
+                    });
+                if (mapped.length > 0) {
+                    setItems(mapped);
+                }
+            })
+            .catch(() => undefined);
+        return () => {
+            active = false;
+        };
+    }, []);
 
     return (
         <View style={styles.container}>
@@ -27,7 +59,7 @@ const ProgramSection = () => {
             </View>
 
             <FlatList
-                data={soloPrograms}
+                data={items}
                 keyExtractor={(item) => item.id}
                 horizontal
                 showsHorizontalScrollIndicator={false}

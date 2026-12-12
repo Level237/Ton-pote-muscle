@@ -1,21 +1,61 @@
 import { COLORS } from '@/constants/colors';
+import { fetchChallenges } from '@/features/workout/challengesApi';
 import { setActiveChallengeId, useJoinedChallenges } from '@/features/workout/data/challengeEnrollment';
 import {
+    challengeById,
     challengeDurationLabel,
     challengeSeasons,
     type ChallengeSeason,
+    type Palier,
 } from '@/features/workout/data/challenges';
+import { programsById } from '@/features/workout/data/programs';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import ChallengeCard from './ChallengeCard';
 import ChallengeJoinModal from './ChallengeJoinModal';
 
 const ChallengesSection = () => {
     const [selected, setSelected] = useState<ChallengeSeason | null>(null);
+    const [seasons, setSeasons] = useState<ChallengeSeason[]>(challengeSeasons);
     const joined = useJoinedChallenges();
+
+    useEffect(() => {
+        let active = true;
+        void fetchChallenges()
+            .then((remote) => {
+                if (!active || !Array.isArray(remote) || remote.length === 0) {
+                    return;
+                }
+                const mapped: ChallengeSeason[] = remote.map((item) => {
+                    const local = (item.slug ? challengeById[item.slug] : undefined) ?? challengeById[item.id];
+                    const programImg = programsById[item.program_id]?.image;
+                    const season: ChallengeSeason = {
+                        id: local?.id ?? item.id,
+                        title: item.title,
+                        description: item.description,
+                        palier: (item.palier as Palier) || local?.palier || 'base',
+                        programId: item.program_id,
+                        startsOn: item.starts_on,
+                        endsOn: item.ends_on,
+                        image: local?.image ?? programImg ?? challengeSeasons[0].image,
+                        joinedCount: item.joined_count || local?.joinedCount || 1,
+                        open: local?.open ?? true,
+                    };
+                    challengeById[season.id] = season;
+                    return season;
+                });
+                if (mapped.length > 0) {
+                    setSeasons(mapped);
+                }
+            })
+            .catch(() => undefined);
+        return () => {
+            active = false;
+        };
+    }, []);
 
     return (
         <View style={styles.container}>
@@ -27,7 +67,7 @@ const ChallengesSection = () => {
             </View>
 
             <FlatList
-                data={challengeSeasons}
+                data={seasons}
                 keyExtractor={(item) => item.id}
                 horizontal
                 showsHorizontalScrollIndicator={false}

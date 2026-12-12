@@ -4,8 +4,9 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-const REMINDER_CHANNEL_ID = 'training-reminders';
+const REMINDER_CHANNEL_ID = 'training-reminders-v2';
 const REMINDER_KIND = 'workout-reminder';
+const NOTIFICATION_SOUND = 'notification-chime.wav';
 
 let initialized = false;
 let channelPromise: Promise<unknown> | null = null;
@@ -33,7 +34,7 @@ export function initLocalNotifications() {
             importance: Notifications.AndroidImportance.HIGH,
             vibrationPattern: [0, 200, 120, 200],
             lightColor: '#E6F419',
-            sound: 'default',
+            sound: NOTIFICATION_SOUND,
         });
     }
 }
@@ -103,7 +104,7 @@ export async function syncWorkoutReminders(
         content: {
             title: 'Ton Pote Musclé',
             body: 'Ta séance du jour est prête. Garde le rythme aujourd’hui.',
-            sound: true,
+            sound: NOTIFICATION_SOUND,
             data: { kind: REMINDER_KIND, route: '/(home)' },
         },
         trigger: {
@@ -132,7 +133,7 @@ export async function scheduleTestWorkoutNotification(): Promise<boolean> {
         content: {
             title: 'Ton Pote Musclé',
             body: 'Rappel test : tout est prêt pour ta prochaine séance.',
-            sound: true,
+            sound: NOTIFICATION_SOUND,
             data: { kind: 'workout-test', route: '/(home)' },
         },
         trigger: {

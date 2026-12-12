@@ -1,12 +1,15 @@
 import { COLORS } from '@/constants/colors';
 import LeagueEmblem from '@/features/workout/components/LeagueEmblem';
-import { boardForChallenge } from '@/features/workout/data/challengeMembers';
 import type { ChallengeSeason } from '@/features/workout/data/challenges';
 import {
     leagueTier,
     type LeagueMember,
     type LeagueTierMeta,
 } from '@/features/workout/data/leagues';
+import {
+    MIN_RANKING_MEMBERS,
+    useChallengeBoard,
+} from '@/features/workout/data/useChallengeBoard';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
@@ -100,7 +103,8 @@ const ParticipantsSkeleton = React.memo(function ParticipantsSkeleton({
 
 export default function ChallengeParticipantsScreen({ season }: ChallengeParticipantsScreenProps) {
     const insets = useSafeAreaInsets();
-    const board = boardForChallenge(season.id);
+    const { board, totalMembers } = useChallengeBoard(season);
+    const rankingReady = totalMembers >= MIN_RANKING_MEMBERS;
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState<'all' | 'inactive' | string>('all');
     const [initialLoading, setInitialLoading] = useState(true);
@@ -237,33 +241,35 @@ export default function ChallengeParticipantsScreen({ season }: ChallengePartici
                     </View>
 
                     <View style={styles.filtersWrap}>
-                        <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            contentContainerStyle={styles.filtersRow}
-                        >
-                            {filters.map((item) => {
-                                const active = filter === item.id;
-                                return (
-                                    <Pressable
-                                        key={item.id}
-                                        onPress={() => handleSelectFilter(item.id)}
-                                        style={[styles.chip, active && styles.chipActive]}
-                                    >
-                                        {item.tier ? (
-                                            <LeagueEmblem
-                                                tier={item.tier}
-                                                size="2xs"
-                                                active={active}
-                                            />
-                                        ) : null}
-                                        <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
-                                            {item.label}
-                                        </Text>
-                                    </Pressable>
-                                );
-                            })}
-                        </ScrollView>
+                        {rankingReady ? (
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                contentContainerStyle={styles.filtersRow}
+                            >
+                                {filters.map((item) => {
+                                    const active = filter === item.id;
+                                    return (
+                                        <Pressable
+                                            key={item.id}
+                                            onPress={() => handleSelectFilter(item.id)}
+                                            style={[styles.chip, active && styles.chipActive]}
+                                        >
+                                            {item.tier ? (
+                                                <LeagueEmblem
+                                                    tier={item.tier}
+                                                    size="2xs"
+                                                    active={active}
+                                                />
+                                            ) : null}
+                                            <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
+                                                {item.label}
+                                            </Text>
+                                        </Pressable>
+                                    );
+                                })}
+                            </ScrollView>
+                        ) : null}
                     </View>
 
                     {filtering ? (
@@ -310,7 +316,9 @@ export default function ChallengeParticipantsScreen({ season }: ChallengePartici
                                                     : `${item.member.weekLives} lives · ${item.member.weekPoints} pts`}
                                             </Text>
                                         </View>
-                                        <LeagueEmblem tier={item.tier} size="2xs" />
+                                        {rankingReady ? (
+                                            <LeagueEmblem tier={item.tier} size="2xs" />
+                                        ) : null}
                                         <Text
                                             style={[
                                                 styles.points,
