@@ -13,6 +13,7 @@ import {
     type ChallengeSeason,
 } from '@/features/workout/data/challenges';
 import { findMemberLeague, leagueTier } from '@/features/workout/data/leagues';
+import { checkAndRecordLeagueUpgrade } from '@/features/workout/data/leagueProgress';
 import {
     firstWorkoutSlot,
     programSessionMinutes,
@@ -28,7 +29,7 @@ import { workoutsById } from '@/features/workout/data/workouts';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     Dimensions,
     Image,
@@ -65,12 +66,57 @@ export default function ChallengeHomeScreen({ season }: ChallengeHomeScreenProps
     const insets = useSafeAreaInsets();
     const [shareOpen, setShareOpen] = useState(false);
     const scrollY = useSharedValue(0);
-    const { board, totalMembers: boardCount } = useChallengeBoard(season);
+    const {
+        board,
+        totalMembers: boardCount,
+        isRemote,
+        myLeagueTier,
+        myRank,
+        myPoints,
+        myDivisionSize,
+    } = useChallengeBoard(season);
     const mine = findMemberLeague(board, CURRENT_USER_ID);
     const totalMembers = boardCount || season.joinedCount || 1;
     const canStartSession = totalMembers >= MIN_SESSION_MEMBERS;
     const minRankingMembers = minRankingMembersFor(season);
     const rankingReady = totalMembers >= minRankingMembers;
+
+    useEffect(() => {
+        if (!isRemote || !rankingReady || !myLeagueTier) {
+            return;
+        }
+        let active = true;
+        void checkAndRecordLeagueUpgrade(season.id, myLeagueTier).then((event) => {
+            if (!active || !event) {
+                return;
+            }
+            if (event.kind === 'welcome') {
+                router.push({
+                    pathname: '/(workout)/league-upgrade',
+                    params: { toTier: event.toTier },
+                });
+                return;
+            }
+            const rankStr =
+                myRank && myDivisionSize
+                    ? `${myRank}${myRank === 1 ? 'er' : 'e'} / ${myDivisionSize}`
+                    : undefined;
+            const pointsStr = myPoints > 0 ? `${myPoints} pts` : undefined;
+            router.push({
+                pathname: '/(workout)/league-upgrade',
+                params: {
+                    direction: event.kind === 'demotion' ? 'down' : 'up',
+                    fromTier: event.fromTier,
+                    toTier: event.toTier,
+                    ...(rankStr ? { rank: rankStr } : {}),
+                    ...(pointsStr ? { points: pointsStr } : {}),
+                },
+            });
+        });
+        return () => {
+            active = false;
+        };
+    }, [isRemote, myDivisionSize, myLeagueTier, myPoints, myRank, rankingReady, season.id]);
 
     const handleShare = () => {
         if (hasPrivateInvite(season)) {

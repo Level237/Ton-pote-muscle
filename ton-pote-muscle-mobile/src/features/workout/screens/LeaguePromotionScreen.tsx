@@ -1,13 +1,15 @@
 import { COLORS } from '@/constants/colors';
+import { getAccountPreferences } from '@/features/account/preferences';
 import LeagueEmblem from '@/features/workout/components/LeagueEmblem';
 import LeagueExplosionShards from '@/features/workout/components/LeagueExplosionShards';
 import { leagueTier, type LeagueTierMeta } from '@/features/workout/data/leagues';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Animated, {
     cancelAnimation,
@@ -40,8 +42,15 @@ type SimulationPreset = {
     fromTier: LeagueTierMeta | null;
     toTier: LeagueTierMeta;
     rankLabel?: string;
+    rankStart?: number;
+    rankTarget?: number;
+    rankTotal?: number;
     pointsLabel?: string;
+    pointsTarget?: number;
 };
+
+const LEAGUE_UP_SOUND = require('@/assets/sounds/league-up.mp3');
+const LEAGUE_DOWN_SOUND = require('@/assets/sounds/league-down.mp3');
 
 const GLOW_ASSETS: Record<string, number> = {
     Obsidienne: require('@/assets/images/leagues/glow-obsidienne.svg'),
@@ -68,7 +77,11 @@ const PRESETS: readonly SimulationPreset[] = [
         fromTier: leagueTier(4, 4),
         toTier: leagueTier(3, 4),
         rankLabel: '5e / 30',
+        rankStart: 28,
+        rankTarget: 5,
+        rankTotal: 30,
         pointsLabel: '620 pts',
+        pointsTarget: 620,
     },
     {
         id: 'or',
@@ -77,7 +90,11 @@ const PRESETS: readonly SimulationPreset[] = [
         fromTier: leagueTier(3, 4),
         toTier: leagueTier(2, 4),
         rankLabel: '4e / 30',
+        rankStart: 24,
+        rankTarget: 4,
+        rankTotal: 30,
         pointsLabel: '960 pts',
+        pointsTarget: 960,
     },
     {
         id: 'obsidienne',
@@ -86,7 +103,11 @@ const PRESETS: readonly SimulationPreset[] = [
         fromTier: leagueTier(2, 4),
         toTier: leagueTier(1, 4),
         rankLabel: '2e / 30',
+        rankStart: 30,
+        rankTarget: 2,
+        rankTotal: 30,
         pointsLabel: '1 480 pts',
+        pointsTarget: 1480,
     },
     {
         id: 'descente',
@@ -96,7 +117,11 @@ const PRESETS: readonly SimulationPreset[] = [
         fromTier: leagueTier(1, 4),
         toTier: leagueTier(2, 4),
         rankLabel: '27e / 30',
+        rankStart: 8,
+        rankTarget: 27,
+        rankTotal: 30,
         pointsLabel: '100 pts',
+        pointsTarget: 100,
     },
     {
         id: 'private',
@@ -105,7 +130,10 @@ const PRESETS: readonly SimulationPreset[] = [
         fromTier: null,
         toTier: leagueTier(1, 1),
         rankLabel: '1er du salon',
+        rankStart: 6,
+        rankTarget: 1,
         pointsLabel: '1 320 pts',
+        pointsTarget: 1320,
     },
 ] as const;
 
@@ -121,6 +149,35 @@ export default function LeaguePromotionScreen() {
     const [presetId, setPresetId] = useState<SimulationPresetId>('bronze-welcome');
     const preset = PRESETS.find((item) => item.id === presetId) ?? PRESETS[0];
     const glowSource = GLOW_ASSETS[preset.toTier.name] ?? GLOW_ASSETS.Obsidienne;
+    const upPlayer = useAudioPlayer(LEAGUE_UP_SOUND);
+    const downPlayer = useAudioPlayer(LEAGUE_DOWN_SOUND);
+    const soundTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const clearScheduled = useCallback(() => {
+        if (soundTimerRef.current) {
+            clearTimeout(soundTimerRef.current);
+            soundTimerRef.current = null;
+        }
+    }, []);
+
+    useEffect(() => {
+        setAudioModeAsync({
+            playsInSilentMode: true,
+            interruptionMode: 'mixWithOthers',
+        }).catch(() => undefined);
+    }, []);
+
+    const playSound = useCallback((player: ReturnType<typeof useAudioPlayer>) => {
+        if (!getAccountPreferences().soundEffects) {
+            return;
+        }
+        try {
+            void player.seekTo(0);
+            player.play();
+        } catch {
+            // ignore playback errors
+        }
+    }, []);
 
     // Emblem & optical burst
     const spinY = useSharedValue(0);
@@ -137,14 +194,8 @@ export default function LeaguePromotionScreen() {
     const oldOpacity = useSharedValue(0);
     const explosionBurst = useSharedValue(0);
 
-    // Step-by-step reveal values
-    const stepTitle = useSharedValue(0);
-    const stepCard = useSharedValue(0);
-    const stepFrom = useSharedValue(0);
-    const stepArrow = useSharedValue(0);
-    const stepTo = useSharedValue(0);
-    const stepStats = useSharedValue(0);
-    const stepFooter = useSharedValue(0);
+    const titleProgress = useSharedValue(0);
+    const contentProgress = useSharedValue(0);
 
     const triggerSpinOnce = useCallback(
         (withHaptic: boolean) => {
@@ -173,13 +224,8 @@ export default function LeaguePromotionScreen() {
         cancelAnimation(oldScale);
         cancelAnimation(oldOpacity);
         cancelAnimation(explosionBurst);
-        cancelAnimation(stepTitle);
-        cancelAnimation(stepCard);
-        cancelAnimation(stepFrom);
-        cancelAnimation(stepArrow);
-        cancelAnimation(stepTo);
-        cancelAnimation(stepStats);
-        cancelAnimation(stepFooter);
+        cancelAnimation(titleProgress);
+        cancelAnimation(contentProgress);
 
         spinY.value = 0;
         starburstRotate.value = 0;
@@ -189,24 +235,19 @@ export default function LeaguePromotionScreen() {
         oldScale.value = 0;
         oldOpacity.value = 0;
         explosionBurst.value = 0;
+        titleProgress.value = 0;
+        contentProgress.value = 0;
 
-        stepTitle.value = 0;
-        stepCard.value = 0;
-        stepFrom.value = 0;
-        stepArrow.value = 0;
-        stepTo.value = 0;
-        stepStats.value = 0;
-        stepFooter.value = 0;
+        clearScheduled();
 
         if (preset.isDemotion && preset.fromTier) {
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            soundTimerRef.current = setTimeout(() => playSound(downPlayer), 480);
 
-            // Hide new badge until old league explodes
             badgeScale.value = 0.6;
             badgeOpacity.value = 0;
             floatY.value = -42;
 
-            // Phase 1 (0 -> 580ms): Old league shudders & explodes
             oldOpacity.value = withSequence(
                 withTiming(1, { duration: 120 }),
                 withDelay(400, withTiming(0, { duration: 110 })),
@@ -229,13 +270,11 @@ export default function LeaguePromotionScreen() {
                 ),
             );
 
-            // Shards explode outward at 500ms
             explosionBurst.value = withDelay(
                 490,
                 withTiming(1, { duration: 760, easing: Easing.out(Easing.cubic) }),
             );
 
-            // Phase 2 (660ms): New lower league drops in smoothly
             badgeOpacity.value = withDelay(650, withTiming(1, { duration: 360 }));
             badgeScale.value = withDelay(
                 650,
@@ -263,34 +302,14 @@ export default function LeaguePromotionScreen() {
             starburstOpacity.value = withDelay(720, withTiming(0.55, { duration: 480 }));
             starburstScale.value = withDelay(720, withTiming(0.92, { duration: 520 }));
 
-            // Phase 3: Step-by-step reveal
-            stepTitle.value = withDelay(
-                980,
+            titleProgress.value = withDelay(
+                750,
                 withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }),
             );
-            stepCard.value = withDelay(
-                1240,
-                withTiming(1, { duration: 360, easing: Easing.out(Easing.cubic) }),
-            );
-            stepFrom.value = withDelay(
-                1420,
-                withTiming(1, { duration: 340, easing: Easing.out(Easing.cubic) }),
-            );
-            stepArrow.value = withDelay(
-                1720,
-                withTiming(1, { duration: 300, easing: Easing.out(Easing.cubic) }),
-            );
-            stepTo.value = withDelay(
-                1980,
-                withSpring(1, { damping: 13, stiffness: 165 }),
-            );
-            stepStats.value = withDelay(
-                2280,
-                withTiming(1, { duration: 360, easing: Easing.out(Easing.cubic) }),
-            );
-            stepFooter.value = withDelay(
-                2500,
-                withTiming(1, { duration: 360, easing: Easing.out(Easing.cubic) }),
+            // Légère latence (~200 ms) après la fin de league-down.mp3 (480 ms + 2650 ms = 3130 ms)
+            contentProgress.value = withDelay(
+                3350,
+                withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }),
             );
             return;
         }
@@ -300,10 +319,10 @@ export default function LeaguePromotionScreen() {
         floatY.value = 16;
 
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        playSound(upPlayer);
 
-        // Step 1: 3D double rotation + optical starburst bloom
         spinY.value = withTiming(720, {
-            duration: 1120,
+            duration: 1250,
             easing: Easing.out(Easing.cubic),
         });
 
@@ -313,7 +332,7 @@ export default function LeaguePromotionScreen() {
         );
 
         floatY.value = withSequence(
-            withTiming(0, { duration: 500, easing: Easing.out(Easing.cubic) }),
+            withTiming(0, { duration: 520, easing: Easing.out(Easing.cubic) }),
             withRepeat(
                 withSequence(
                     withTiming(-6, { duration: 1900, easing: Easing.inOut(Easing.sin) }),
@@ -347,66 +366,35 @@ export default function LeaguePromotionScreen() {
             easing: Easing.out(Easing.cubic),
         });
 
-        // Step 2: Headline
-        stepTitle.value = withDelay(
-            420,
+        titleProgress.value = withDelay(
+            260,
             withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }),
         );
-
-        // Step 3: Card frame
-        stepCard.value = withDelay(
-            720,
-            withTiming(1, { duration: 360, easing: Easing.out(Easing.cubic) }),
-        );
-
-        // Step 4 -> 5 -> 6: Previous league -> Arrow -> New league
-        stepFrom.value = withDelay(
-            900,
-            withTiming(1, { duration: 340, easing: Easing.out(Easing.cubic) }),
-        );
-        stepArrow.value = withDelay(
-            1220,
-            withTiming(1, { duration: 300, easing: Easing.out(Easing.cubic) }),
-        );
-        stepTo.value = withDelay(
-            1500,
-            withSpring(1, { damping: 12, stiffness: 170 }),
-        );
-
-        // Step 7: Stats row
-        const statsDelay = preset.fromTier ? 1860 : 980;
-        stepStats.value = withDelay(
-            statsDelay,
-            withTiming(1, { duration: 380, easing: Easing.out(Easing.cubic) }),
-        );
-
-        // Step 8: Footer CTA
-        const footerDelay = preset.fromTier ? 2120 : 1260;
-        stepFooter.value = withDelay(
-            footerDelay,
-            withTiming(1, { duration: 380, easing: Easing.out(Easing.cubic) }),
+        // Légère latence (~200 ms) après la fin de league-up.mp3 (7400 ms)
+        contentProgress.value = withDelay(
+            7600,
+            withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }),
         );
     }, [
         badgeOpacity,
         badgeScale,
+        clearScheduled,
+        contentProgress,
+        downPlayer,
         explosionBurst,
         floatY,
         oldOpacity,
         oldScale,
         oldShakeX,
+        playSound,
         preset.fromTier,
         preset.isDemotion,
         spinY,
         starburstOpacity,
         starburstRotate,
         starburstScale,
-        stepArrow,
-        stepCard,
-        stepFooter,
-        stepFrom,
-        stepStats,
-        stepTitle,
-        stepTo,
+        titleProgress,
+        upPlayer,
     ]);
 
     useEffect(() => {
@@ -414,8 +402,11 @@ export default function LeaguePromotionScreen() {
         const interval = setInterval(() => {
             triggerSpinOnce(false);
         }, 5000);
-        return () => clearInterval(interval);
-    }, [playEntrance, presetId, triggerSpinOnce]);
+        return () => {
+            clearInterval(interval);
+            clearScheduled();
+        };
+    }, [clearScheduled, playEntrance, presetId, triggerSpinOnce]);
 
     const handleTapBadge = () => {
         triggerSpinOnce(true);
@@ -456,41 +447,13 @@ export default function LeaguePromotionScreen() {
     }));
 
     const titleAnimStyle = useAnimatedStyle(() => ({
-        opacity: stepTitle.value,
-        transform: [{ translateY: interpolate(stepTitle.value, [0, 1], [14, 0]) }],
+        opacity: titleProgress.value,
+        transform: [{ translateY: interpolate(titleProgress.value, [0, 1], [14, 0]) }],
     }));
 
-    const cardAnimStyle = useAnimatedStyle(() => ({
-        opacity: stepCard.value,
-        transform: [{ translateY: interpolate(stepCard.value, [0, 1], [16, 0]) }],
-    }));
-
-    const fromAnimStyle = useAnimatedStyle(() => ({
-        opacity: stepFrom.value,
-        transform: [{ translateX: interpolate(stepFrom.value, [0, 1], [-14, 0]) }],
-    }));
-
-    const arrowAnimStyle = useAnimatedStyle(() => ({
-        opacity: stepArrow.value,
-        transform: [{ translateX: interpolate(stepArrow.value, [0, 1], [-10, 0]) }],
-    }));
-
-    const toAnimStyle = useAnimatedStyle(() => ({
-        opacity: interpolate(stepTo.value, [0, 0.3, 1], [0, 1, 1]),
-        transform: [
-            { translateX: interpolate(stepTo.value, [0, 1], [14, 0]) },
-            { scale: interpolate(stepTo.value, [0, 1], [0.82, 1]) },
-        ],
-    }));
-
-    const statsAnimStyle = useAnimatedStyle(() => ({
-        opacity: stepStats.value,
-        transform: [{ translateY: interpolate(stepStats.value, [0, 1], [10, 0]) }],
-    }));
-
-    const footerAnimStyle = useAnimatedStyle(() => ({
-        opacity: stepFooter.value,
-        transform: [{ translateY: interpolate(stepFooter.value, [0, 1], [14, 0]) }],
+    const contentAnimStyle = useAnimatedStyle(() => ({
+        opacity: contentProgress.value,
+        transform: [{ translateY: interpolate(contentProgress.value, [0, 1], [14, 0]) }],
     }));
 
     const handleShare = () => {
@@ -624,15 +587,15 @@ export default function LeaguePromotionScreen() {
                 </Animated.Text>
 
                 {preset.welcomeMessage ? (
-                    <Animated.Text style={[styles.welcomeMessage, cardAnimStyle]}>
+                    <Animated.Text style={[styles.welcomeMessage, contentAnimStyle]}>
                         {preset.welcomeMessage}
                     </Animated.Text>
                 ) : (
-                    <Animated.View style={[styles.summaryCard, cardAnimStyle]}>
+                    <Animated.View style={[styles.summaryCard, contentAnimStyle]}>
                         {preset.fromTier ? (
                             <>
                                 <View style={styles.transitionRow}>
-                                    <Animated.View style={[styles.tierPill, fromAnimStyle]}>
+                                    <View style={styles.tierPill}>
                                         <LeagueEmblem
                                             tier={preset.fromTier}
                                             size="2xs"
@@ -641,28 +604,26 @@ export default function LeaguePromotionScreen() {
                                         <Text style={styles.tierPillMuted}>
                                             {preset.fromTier.name} {preset.fromTier.code}
                                         </Text>
-                                    </Animated.View>
+                                    </View>
 
-                                    <Animated.View style={arrowAnimStyle}>
-                                        <MaterialCommunityIcons
-                                            name={preset.isDemotion ? 'arrow-bottom-right' : 'arrow-right'}
-                                            size={18}
-                                            color={preset.isDemotion ? '#F87171' : preset.toTier.accent}
-                                        />
-                                    </Animated.View>
+                                    <MaterialCommunityIcons
+                                        name={preset.isDemotion ? 'arrow-bottom-right' : 'arrow-right'}
+                                        size={18}
+                                        color={preset.isDemotion ? '#F87171' : preset.toTier.accent}
+                                    />
 
-                                    <Animated.View style={[styles.tierPill, toAnimStyle]}>
+                                    <View style={styles.tierPill}>
                                         <LeagueEmblem tier={preset.toTier} size="2xs" />
                                         <Text style={styles.tierPillActive}>
                                             {preset.toTier.name} {preset.toTier.code}
                                         </Text>
-                                    </Animated.View>
+                                    </View>
                                 </View>
                                 <View style={styles.cardDivider} />
                             </>
                         ) : null}
 
-                        <Animated.View style={[styles.statsRow, statsAnimStyle]}>
+                        <View style={styles.statsRow}>
                             <View style={styles.statCell}>
                                 <Text style={styles.statKey}>Classement</Text>
                                 <Text style={styles.statVal}>{preset.rankLabel}</Text>
@@ -672,7 +633,7 @@ export default function LeaguePromotionScreen() {
                                 <Text style={styles.statKey}>Score</Text>
                                 <Text style={styles.statVal}>{preset.pointsLabel}</Text>
                             </View>
-                        </Animated.View>
+                        </View>
                     </Animated.View>
                 )}
             </View>
@@ -681,7 +642,7 @@ export default function LeaguePromotionScreen() {
                 style={[
                     styles.footer,
                     { paddingBottom: Math.max(insets.bottom + 14, 24) },
-                    footerAnimStyle,
+                    contentAnimStyle,
                 ]}
             >
                 <Pressable
