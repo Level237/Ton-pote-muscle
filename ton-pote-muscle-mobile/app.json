@@ -58,7 +58,7 @@
           "icon": "./src/assets/images/notification-icon.png",
           "color": "#E6F419",
           "sounds": [
-            "./src/assets/sounds/notification-chime.wav"
+            "./src/assets/sounds/notification_chime.wav"
           ]
         }
       ],

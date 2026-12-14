@@ -19,6 +19,7 @@ import { applyDefaultTypography } from '@/constants/typography';
 import { getAccountPreferences } from '@/features/account/preferences';
 import { peekBootTarget, readSession, resolveBootTarget, type BootTarget } from '@/features/auth/session';
 import {
+  handleNotificationResponse,
   initLocalNotifications,
   syncWorkoutReminders,
 } from '@/features/notifications/localNotifications';
@@ -100,12 +101,9 @@ export default function RootLayout() {
 
   useEffect(() => {
     initLocalNotifications();
-    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const route = response.notification.request.content.data?.route;
-      if (typeof route === 'string' && route.startsWith('/')) {
-        router.push(route as '/(home)');
-      }
-    });
+    const responseSub = Notifications.addNotificationResponseReceivedListener(
+      handleNotificationResponse,
+    );
     return () => responseSub.remove();
   }, []);
 

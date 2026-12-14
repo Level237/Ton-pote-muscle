@@ -11,6 +11,8 @@ from app.models.challenge import Challenge, ChallengeMembership
 from app.models.user import User
 
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
+ANDROID_CHANNEL_ID = "training-reminders-v3"
+CHALLENGE_CATEGORY_ID = "challenge-update"
 
 
 def _is_expo_token(token: str | None) -> bool:
@@ -44,21 +46,25 @@ async def send_push_notifications(
     title: str,
     body: str,
     data: dict | None = None,
+    category_id: str | None = None,
 ) -> None:
     valid_tokens = list({t for t in tokens if _is_expo_token(t)})
     if not valid_tokens:
         return
 
-    messages = [
-        {
+    messages = []
+    for token in valid_tokens:
+        msg: dict = {
             "to": token,
             "sound": "default",
+            "channelId": ANDROID_CHANNEL_ID,
             "title": title,
             "body": body,
             "data": data or {},
         }
-        for token in valid_tokens
-    ]
+        if category_id:
+            msg["categoryId"] = category_id
+        messages.append(msg)
     await asyncio.to_thread(_send_expo_messages_sync, messages)
 
 
@@ -81,6 +87,7 @@ async def notify_salon_joined(
         title=challenge.title,
         body=f"{name} a rejoint ton salon privé.",
         data={"route": "/(workout)/challenge", "challengeId": str(challenge.id)},
+        category_id=CHALLENGE_CATEGORY_ID,
     )
 
 
@@ -115,4 +122,5 @@ async def notify_challenge_workout_completed(
         title="Ton Pote Musclé",
         body=f"{name} vient de terminer « {workout_title} ».",
         data={"route": "/(workout)/challenge"},
+        category_id=CHALLENGE_CATEGORY_ID,
     )
